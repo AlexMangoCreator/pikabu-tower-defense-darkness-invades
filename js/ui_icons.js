@@ -70,26 +70,36 @@ window.BastiCore.Icons = {
     metaGuild: 'card_barrels'
   },
 
+  cache: new Map(),
+  pending: [],
+  url(file) {
+    return 'assets/icons/' + file + '.webp?v=' + (/^(art_w|card_)/.test(file) ? 92 : 107);
+  },
+  warm(src) {
+    if (this.cache.has(src)) return this.cache.get(src);
+    const img = new Image();
+    this.cache.set(src, img);
+    img.decoding = 'async';
+    img.src = src;
+    if (img.decode) this.pending.push(img.decode().catch(() => this.cache.delete(src)));
+    return img;
+  },
   preloadAll() {
-    const unique = new Set(Object.values(this.files));
-    unique.forEach(file => {
-      const img = new Image();
-      img.decoding = 'async';
-      img.src = `assets/icons/${file}.webp?v=107`;
-    });
+    for (const file of Object.values(this.files)) this.warm(this.url(file));
+    this.warm('assets/icons/marsh_moat.webp?v=1');
   },
 
   html(name, cls) {
     const c = cls || 'ui-svg';
     const file = this.files[name];
     if (!file) return '';
-    return `<img class="${c}" src="assets/icons/${file}.webp?v=107" alt="" decoding="async" draggable="false" onerror="this.style.opacity='0'" />`;
+    return `<img class="${c}" src="${this.url(file)}" alt="" decoding="async" draggable="false" onerror="this.style.opacity='0'" />`;
   },
 
   hydrate(root) {
     if (!this._preloadQueued) {
       this._preloadQueued = true;
-      setTimeout(() => this.preloadAll(), 1400);
+      this.preloadAll();
     }
     const scope = root || document;
     scope.querySelectorAll('[data-ui-icon]').forEach(el => {

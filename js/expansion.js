@@ -3,7 +3,7 @@
  const D=B.RelicData, el=id=>document.getElementById(id), lang=()=>B.I18N.lang==='en'?1:0;
  const t=(ru,en)=>lang()?en:ru, tr=k=>B.I18N.t(k);
  const card=id=>D.cards.find(c=>c.id===id);
- const icon=id=>'assets/icons/'+id+'.webp?v=92';
+ const icon=id=>B.Icons.url(id);
  const sq=(a,b)=>a*a+b*b;
  const MAX_ART_LEVEL=30;
  const level=(g,key)=>g.runCards?.['card_'+key]||0;
@@ -22,7 +22,7 @@
  function isArtAdUsed(id){return !!(B.SDK.data?.artAdUsed&&B.SDK.data.artAdUsed[id]);}
 
  function bake(){
-  for(const a of D.artifacts.concat(D.cards)){const im=new Image();im.src=icon(a.id);img[a.id]=im;}
+  for(const a of D.artifacts.concat(D.cards)){img[a.id]=B.Icons.warm(icon(a.id));}
   for(const [key,color] of Object.entries({gold:'#ffcd51',red:'#ff5722',blue:'#6adfff',purple:'#bd83ff',green:'#56f3af',shield:'#88dfff'})){
    const c=document.createElement('canvas');c.width=c.height=128;
    const ctx=c.getContext('2d'),g=ctx.createRadialGradient(64,64,0,64,64,64);
@@ -356,6 +356,24 @@
   }
   return list;
  }
+ // Compare the three rarities from strongest to weakest. Improve the best
+ // possible slot, preserving each other slot's floor even at legendary cap.
+ function betterOffer(g,ids,checkOnly=false){
+  const fresh=D.cards.filter(c=>!ids.includes(c.id)&&(g.runCards[c.id]||0)<3);
+  const old=ids.map(card).sort((a,b)=>b.rarity-a.rarity);
+  const upgrade=old.find(c=>fresh.some(n=>n.rarity>c.rarity));
+  if(checkOnly||!upgrade)return !!upgrade;
+  return [upgrade,...old.filter(c=>c!==upgrade)].map(c=>{
+   const floor=c.rarity+(c===upgrade?1:0);
+   const options=fresh.filter(n=>n.rarity>=floor);
+   if(!options.length)return c.id;
+   const tier=Math.min(...options.map(n=>n.rarity));
+   const pool=options.filter(n=>n.rarity===tier);
+   const pick=pool[Math.floor(Math.random()*pool.length)];
+   fresh.splice(fresh.indexOf(pick),1);
+   return pick.id;
+  });
+ }
  function show(g,view=false){
   if(!view&&(!g.offer||!g.offer.ids?.length))return;
   const root=el('screen-cards'),l=lang();
@@ -381,7 +399,13 @@
   }).join('');
   picksEl.scrollTop=0;
   const reroll=el('card-reroll');
-  reroll.hidden=view||g.offer.rerolled||!B.SDK.canShowRewarded();reroll.disabled=!!g._adBusy;if(!view&&!g.offer.rerolled)B.SDK.refreshAdAvailability?.(()=>{reroll.hidden=view||!g.offer||g.offer.rerolled||!B.SDK.canShowRewarded();});
+  const current=g.offer;
+  const canImprove=!view&&!current.rerolled&&betterOffer(g,current.ids,true);
+  reroll.hidden=!canImprove||!B.SDK.canShowRewarded();
+  reroll.disabled=!!g._adBusy;
+  if(canImprove)B.SDK.refreshAdAvailability?.(()=>{
+   if(current===g.offer&&g.state==='cards'&&!current.rerolled)reroll.hidden=!B.SDK.canShowRewarded();
+  });
   reroll.innerHTML='<span class="ad-play-badge">'+tr('ad_badge_txt')+'</span><span>'+t('Сменить за рекламу','Reroll cards')+'</span>';
   el('deck-close').hidden=!view;el('deck-close').textContent=tr('meta_close');
   root.querySelector('button:not(:disabled):not([hidden])')?.focus({preventScroll:true});
@@ -412,10 +436,12 @@
   el('card-reroll').onclick=async()=>{
    const offer=g.offer, btn=el('card-reroll');
    if(!offer||offer.rerolled||g._adBusy||g._cardPicking||!B.SDK.canShowRewarded())return;
+   const improved=betterOffer(g,offer.ids);
+   if(!improved){btn.hidden=true;return;}
    g._adBusy=true;btn.disabled=true;
    try{
     const ok=await B.SDK.showRewardedVideo('cards');
-    if(ok&&offer===g.offer){offer.ids=choices(g,offer.ids);offer.rerolled=true;B.Audio.playUpgrade();show(g);}
+    if(ok&&offer===g.offer){offer.ids=improved;offer.rerolled=true;B.Audio.playUpgrade();show(g);}
     else if(!ok){const u=B.SDK._lastAdReason&&B.SDK._lastAdReason!=='NOT_COMPLETED';g.showToast(tr(u?'ad_unavail_title':'ad_not_done_title'),tr(u?'ad_unavail_sub':'ad_not_done_sub'),'info');}
    }catch{g.showToast(tr('ad_not_done_title'),tr('ad_not_done_sub'),'info');}
    finally{g._adBusy=false;btn.disabled=false;if(!B.SDK.canShowRewarded())btn.hidden=true;}

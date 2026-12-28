@@ -1092,6 +1092,8 @@ window.BastiCore.Assets = {
         onProgress?.(this.progress);
       }
     }));
+    // Icons share the existing startup deadline, including on slow connections.
+    tasks.push(...window.BastiCore.Icons.pending);
     // A slow request can finish after the menu opens. Always install its sprite.
     await Promise.race([Promise.all(tasks), new Promise(resolve => {timer = setTimeout(resolve, 4000);})]);
     clearTimeout(timer);

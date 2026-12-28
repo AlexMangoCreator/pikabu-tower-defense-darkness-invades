@@ -5195,7 +5195,7 @@ window.BastiCore.Game = {
 
     const dockEl = document.getElementById('bottom-dock');
     const measuredDock = (dockEl && !dockEl.classList.contains('hidden') && dockEl.offsetHeight > 0)
-      ? dockEl.offsetHeight
+      ? Math.ceil(dockEl.getBoundingClientRect().height)
       : (isShortLandscape ? 116 : (this.width <= 680 ? 236 : 168));
     const hudEl = document.getElementById('hud');
     const measuredTop = (hudEl && !hudEl.classList.contains('hidden') && hudEl.offsetHeight > 0)
@@ -5212,15 +5212,15 @@ window.BastiCore.Game = {
     const playH = Math.max(150, freeH - (isShortLandscape ? topSafe : topSafe * (isPortraitPhone ? 0.65 : 0.60)));
 
     this.cx = this.width / 2;
-    // Desktop stays unchanged; zoom closer on phones & tablets so Citadel, walls and mobs read clearly.
+    const compactDesktop = !isCoarse && !isShortLandscape && this.width >= 800 && this.width > this.height && this.height <= 850;
     const isHandheld = isPortraitPhone || isShortLandscape || isPortraitHandheld || isTabletLandscape;
     const horizSpan = isPortraitPhone ? 610 : (isPortraitHandheld ? 680 : (isShortLandscape ? 700 : (isTabletLandscape ? 760 : 860)));
-    const above = isShortLandscape ? 336 : (isTabletLandscape ? 395 : (isPortraitHandheld ? 365 : 410));
-    const below = isShortLandscape ? 250 : (isHandheld ? 280 : window.BastiCore.Landscape.bankExtent);
+    const above = compactDesktop ? 375 : isShortLandscape ? 336 : (isTabletLandscape ? 395 : (isPortraitHandheld ? 365 : 410));
+    const below = compactDesktop ? 315 : isShortLandscape ? 250 : (isHandheld ? 280 : window.BastiCore.Landscape.bankExtent);
     const vertNeed = above + below;
     const usableW = this.width - (isPortraitPhone ? 14 : 24);
     const availH = isShortLandscape ? Math.max(150, freeH - 18) : (freeH - 10);
-    this.camScale = Math.min(1.16, usableW / horizSpan, (isHandheld ? availH : playH) / vertNeed, availH / vertNeed);
+    this.camScale = Math.min(1.16, usableW / horizSpan, (isHandheld || compactDesktop ? availH : playH) / vertNeed, availH / vertNeed);
     const maxCy = freeH - 5 - below * this.camScale;
     const minCy = isPortraitHandheld ? Math.min(maxCy, topSafe + (above - 65) * this.camScale) : 0;
     const centerBias = isShortLandscape ? 46 : (isPortraitHandheld ? 62 : 88);
@@ -7601,7 +7601,7 @@ window.BastiCore.Game = {
 
     const dockEl = document.getElementById('bottom-dock');
     if (dockEl && !dockEl.classList.contains('hidden')) {
-      const hNow = dockEl.offsetHeight;
+      const hNow = Math.ceil(dockEl.getBoundingClientRect().height);
       if (hNow > 0 && Math.abs(hNow - (this._dockH || 0)) > 4) this.resize();
     }
   },
@@ -8419,23 +8419,11 @@ window.BastiCore.Game = {
   },
 
   getEnemiesInRange() {
-    const r2 = (this.RANGE_RADIUS + 26) ** 2;
-    const sc = this.camScale || 1;
-    const dockH = this._dockH || 170;
-    const topPadRng = (this.width <= 680 && this.height > this.width) ? Math.max(32, (this._hudH || 60) * 0.72) : 32;
-    const minX = -this.cx / sc + 6;
-    const maxX = (this.width - this.cx) / sc - 6;
-    const minY = -this.cy / sc + topPadRng / sc;
-    const maxY = (this.height - dockH - this.cy) / sc - 6 / sc;
+    // Combat uses world coordinates. Camera, HUD and dock cannot mask a live attacker.
     const targets = this._rangeTargets || (this._rangeTargets = []);
     targets.length = 0;
     for (const e of this.enemies) {
-      if (e.hp <= 0) continue;
-      const rad = e.radius || 18;
-      const onScreen = (e.x + rad) >= minX && (e.x - rad) <= maxX && (e.y + rad) >= minY && (e.y - rad) <= maxY;
-      if (!onScreen) continue;
-      // Замороженные враги и осадные катапульты на экране ВСЕГДА доступны для прицеливания и стрельбы всех башен!
-      if (e.freezeTimer > 0 || (e.spawnAnim >= .4 && (e.x * e.x + e.y * e.y <= r2 || e.type === 'spec_catapult'))) targets.push(e);
+      if (e.hp > 0 && (e.spawnAnim >= .4 || e.freezeTimer > 0)) targets.push(e);
     }
     return targets;
   },
@@ -10773,12 +10761,7 @@ window.BastiCore.Game = {
     const e = this.getActiveFocusTarget();
     if (!e) return null;
     if (inRange && inRange.indexOf(e) !== -1) return e;
-    if (e.spawnAnim >= 0.25 && this._isEnemyVisibleOnScreen(e)) {
-      if (e.type === 'spec_catapult') return e;
-      const rMax = this.RANGE_RADIUS + (e.type === 'boss' ? 180 : 68);
-      if ((e.x * e.x + e.y * e.y) <= rMax * rMax) return e;
-    }
-    return null;
+    return e.spawnAnim >= .25 ? e : null;
   },
 
   tryAcquireFocusTarget(wx, wy, isTouch, isDrag) {
@@ -11016,11 +10999,14 @@ window.BastiCore.Game = {
     const baseShotAngle = targetEnemy
       ? Math.atan2(this.getHitY(targetEnemy) - muz.y, targetEnemy.x - muz.x)
       : targetAngle;
+    const distance = targetEnemy ? Math.hypot(targetEnemy.x - muz.x, this.getHitY(targetEnemy) - muz.y) : 0;
+    // Keep one shot on axis if an even fan would straddle a distant target.
+    const centerShot = count % 2 === 0 && distance * Math.sin(spread / 2) > targetEnemy?.radius ? count / 2 : -1;
     const startAngle = baseShotAngle - ((count - 1) * spread) / 2;
 
     for (let i = 0; i < count; i++) {
 
-      const a = startAngle + i * spread;
+      const a = i === centerShot ? baseShotAngle : startAngle + i * spread;
       const vx = Math.cos(a) * 640;
       const vy = Math.sin(a) * 640;
       const isCrit = Math.random() < Math.min(1,p.critChance+this.buff('crit'));
@@ -11039,7 +11025,7 @@ window.BastiCore.Game = {
           shot.bulletColor = (p.coreColorTier || 0) > 0 ? this.getTowerPrestigeTheme(p.coreColorTier).bullet : null;
           shot.damage = dmg;
           shot.isCrit = isCrit;
-          shot.life = 1.15;
+          shot.life = Math.max(1.15, distance / 640 + .2);
         }
     }
     p.recoil = 3.0;
@@ -11105,12 +11091,14 @@ window.BastiCore.Game = {
         t.recoil = 2.4;
         const muz = this._getIsoMuzzle(spKey, t.x, t.y, t.angle, 0.94);
         const shotBase = Math.atan2(thY - muz.y, target.x - muz.x);
+        const distance = Math.hypot(target.x - muz.x, thY - muz.y);
         const bolts = t.tier;
+        const centerBolt = bolts % 2 === 0 && distance * Math.sin(.05) > target.radius ? bolts / 2 : -1;
         const boltDmgMult = bolts === 3 ? 0.52 : (bolts === 2 ? 0.68 : 1.0);
         const boltDmg = Math.max(4, Math.round((7 + p.damage * 0.40) * lvlMult * boltDmgMult));
         for (let bi = 0; bi < bolts; bi++) {
 
-          const a = shotBase + (bi - (bolts - 1) / 2) * 0.1;
+          const a = bi === centerBolt ? shotBase : shotBase + (bi - (bolts - 1) / 2) * 0.1;
           const vx = Math.cos(a) * 690;
           const vy = Math.sin(a) * 690;
           { const shot=this.newBullet();
@@ -11126,7 +11114,7 @@ window.BastiCore.Game = {
           shot.radius = 4.5;
           shot.bulletColor = t.colorTier > 0 ? this.getTowerPrestigeTheme(t.colorTier).bullet : null;
           shot.damage = boltDmg;
-          shot.life = 1.15;
+          shot.life = Math.max(1.15, distance / 690 + .2);
         }
         }
         window.BastiCore.Audio.playBallista();
@@ -11153,7 +11141,7 @@ window.BastiCore.Game = {
           shot.splash = Math.min(155, 66 + t.tier * 12 + Math.max(0, t.level - 9) * 3);
           shot.bulletColor = t.colorTier > 0 ? this.getTowerPrestigeTheme(t.colorTier).bullet : null;
           shot.damage = Math.round((12 + p.damage * 0.52) * lvlMult);
-          shot.life = 1.35;
+          shot.life = Math.max(1.35, Math.hypot(target.x - orig.x, thY - orig.y) / 500 + .2);
         }
         window.BastiCore.Audio.playFrost();
       } else if (t.type === 'tesla') {
@@ -11435,7 +11423,7 @@ window.BastiCore.Game = {
       b.y += b.vy * dt;
       b.distTraveled = (b.distTraveled || 0) + Math.hypot(b.vx, b.vy) * dt;
       b.life -= dt;
-      if (b.life <= 0 || b.x*b.x+b.y*b.y>(this.RANGE_RADIUS+360)**2) {
+      if (b.life <= 0) {
         this.freeBullet(i);
         continue;
       }
