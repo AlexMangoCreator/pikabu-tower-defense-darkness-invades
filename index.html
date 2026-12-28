@@ -10,7 +10,7 @@
   <meta property="og:description" content="Оборона Цитадели: 25 миров, круговые стены, эволюция башен и эпические боссы." />
   <link rel="stylesheet" href="css/fonts.css?v=107" />
   <link rel="stylesheet" href="css/style.css?v=12281550" />
-  <link rel="stylesheet" href="css/panels.css?v=12282006" />
+  <link rel="stylesheet" href="css/panels.css?v=12282007" />
   <link rel="stylesheet" href="css/treasure.css?v=155" />
 </head>
 <body>
@@ -50,6 +50,16 @@
             <div class="wave-bar-shell">
               <div id="wave-progress-fill" class="wave-bar-fill"></div>
             </div>
+          </div>
+        </div>
+
+        <!-- Баннер выбора площадки при установке башни -->
+        <div id="placement-banner" class="placement-strip hidden">
+          <span class="place-pin-ico" data-ui-icon="targetPin"></span>
+          <span id="placement-text" class="place-txt" data-i18n="place_hint">Выберите светящуюся площадку на Цитадели!</span>
+          <div class="place-btns">
+            <button id="btn-auto-place" class="tac-btn tac-green" data-i18n="auto_place">АВТО</button>
+            <button id="btn-cancel-place" class="tac-btn tac-grey" data-i18n="cancel">ОТМЕНА</button>
           </div>
         </div>
 
@@ -100,16 +110,6 @@
           <span class="wa-timer-bar"><span id="wall-aid-bar-fill" class="wa-timer-fill"></span></span>
         </button>
         <!-- V2.1_WALL_AID_END -->
-      </div>
-    </div>
-
-    <!-- Баннер выбора площадки при установке башни -->
-    <div id="placement-banner" class="placement-strip hidden">
-      <span class="place-pin-ico" data-ui-icon="targetPin"></span>
-      <span id="placement-text" class="place-txt" data-i18n="place_hint">Выберите светящуюся площадку на Цитадели!</span>
-      <div class="place-btns">
-        <button id="btn-auto-place" class="tac-btn tac-green" data-i18n="auto_place">АВТО</button>
-        <button id="btn-cancel-place" class="tac-btn tac-grey" data-i18n="cancel">ОТМЕНА</button>
       </div>
     </div>
 
