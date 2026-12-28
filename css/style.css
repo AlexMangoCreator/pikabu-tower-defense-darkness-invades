@@ -10100,3 +10100,32 @@ html, body {
     font-size:15px!important; top:-5px!important; left:-6px!important;
   }
 }
+
+/* Keep the lower flanks visible under the counters on short screens. */
+@media (orientation:landscape) and (max-height:500px) and (max-width:740px) {
+  #game-wrapper #hud .hud-center:has(#boss-bar-wrap:not(.hidden)) :is(.wave-plate,.boss-plate) {
+    width:clamp(104px,22vw,148px)!important;
+    min-width:0!important; max-width:100%!important;
+    padding-inline:3px!important;
+  }
+  #game-wrapper #hud .hud-center:has(#boss-bar-wrap:not(.hidden)) :is(.world-crest,.boss-ico) {display:none!important}
+  #game-wrapper #hud .hud-center:has(#boss-bar-wrap:not(.hidden)) .wave-row {gap:3px!important}
+  #game-wrapper #hud .hud-center:has(#boss-bar-wrap:not(.hidden)) :is(.wave-lbl,.world-num-badge,.wave-num) {font-size:clamp(9px,1.8vw,11px)!important}
+  #game-wrapper #hud #boss-bar-wrap #boss-name-label {font-size:10px!important;white-space:normal!important;line-height:1.04!important}
+}
+
+@media (orientation:landscape) and (max-height:500px) and (max-width:560px) {
+  #game-wrapper #hud .hud-center:has(#boss-bar-wrap:not(.hidden)) .wave-row {
+    gap:2px!important;letter-spacing:0!important;
+  }
+  #game-wrapper #hud .hud-center:has(#boss-bar-wrap:not(.hidden)) .world-num-badge {
+    padding-inline:2px!important; letter-spacing:0!important;
+  }
+  #game-wrapper #hud .hud-center:has(#boss-bar-wrap:not(.hidden)) .wave-lbl {
+    font-size:0!important;letter-spacing:0!important;
+  }
+  #game-wrapper #hud .hud-center:has(#boss-bar-wrap:not(.hidden)) .wave-lbl::before {
+    content:'В.';font-size:10px;
+  }
+  #game-wrapper:lang(en) #hud .hud-center:has(#boss-bar-wrap:not(.hidden)) .wave-lbl::before {content:'W.'}
+}

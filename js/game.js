@@ -2385,7 +2385,7 @@ window.BastiCore.Game = {
     if (bar.width > bar.height) {
       px = bar.right - w;
       py = bar.top - h - (compact ? 55 : 76);
-      if (this.width < this.height && e.x > 0) py = Math.min(py, this.cy + e.y * this.camScale - 205 * this.camScale - h - 8);
+      if (this.width < this.height && e.x > 0) py = Math.min(py, this.cy + e.y * this.camScale - 174 * window.BastiCore.BossMotion.size * this.camScale - h - 8);
     } else {
       px = bar.left - w - (compact ? 58 : 86);
       py = ty - h / 2;
@@ -5251,15 +5251,33 @@ window.BastiCore.Game = {
       this.cy += Math.min(18, 36 * this.camScale);
     }
 
+    // Reserve room for the animated head, feet, and the full approach on either flank.
+    this._bossView = this.wave > 0 && this.wave % 10 === 0;
+    this._portraitBossZoom = 0;
+    if (this._bossView) {
+      const field = this.height - measuredDock;
+      const half = this.width / 2 - 8;
+      const room = Math.max(1, field - 16);
+      const size = window.BastiCore.BossMotion.size;
+      const top = 184 * size, foot = 25 * size, side = 102 * size;
+      const far = this.RANGE_RADIUS + 52;
+      // Fit the diagonal without shortening the boss's journey on portrait tablets.
+      const slope = room / Math.max(1, half);
+      const rise = Math.min(far * .74, Math.max(far * .36,
+        (slope * (far + side) - top - foot) / (1 + slope * .5)));
+      if (this.height > this.width) this._portraitBossZoom = this.camScale;
+      this.camScale = Math.min(this.camScale, half / (Math.sqrt(far*far - rise*rise) + side),
+        room / (top + rise + foot));
+      this.cy = Math.max(8 + top * this.camScale,
+        Math.min(this.cy, field - 8 - (rise + foot) * this.camScale));
+    }
+
     // World-space limits above the dock, shared by guards and siege engines.
-    const sc = this.camScale, dockTop = this.height - measuredDock;
-    this.battleView = {
-      sc, dockTop, rawMinX: (8 - this.cx) / sc, rawMaxX: (this.width - 8 - this.cx) / sc,
-      rawMinY: (8 - this.cy) / sc, rawMaxY: (dockTop - 8 - this.cy) / sc
-    };
+    this._syncBattleView();
     if (this.allies?.length) window.BastiCore.Allies.enforceBounds(this);
     for (const e of this.enemies || []) {
       if (e.type === 'spec_catapult') this._containCatapult(e);
+      if (e.type === 'boss') this._fitBossFlank(e);
     }
 
     const wrapEl = document.getElementById('game-wrapper');
@@ -7038,6 +7056,7 @@ window.BastiCore.Game = {
 
   startWave(num, isResume) {
     this.wave = num;
+    if (this._bossView !== (num % 10 === 0)) this.resize();
     const worldStep = Math.floor((num - 1) / 10);
     const newWorld = worldStep % this.WORLDS.length;
     const boss = this.getWorldBossMeta(newWorld);
@@ -8827,6 +8846,48 @@ window.BastiCore.Game = {
     return { x: best.x, y: best.y, ang: best.ang, dist: Math.hypot(best.x, best.y), bounds: b };
   },
 
+  _syncBattleView() {
+    const sc = this.camScale, dockTop = this.height - this._dockH;
+    this.battleView = {
+      sc, dockTop, rawMinX: (8 - this.cx) / sc, rawMaxX: (this.width - 8 - this.cx) / sc,
+      rawMinY: (8 - this.cy) / sc, rawMaxY: (dockTop - 8 - this.cy) / sc
+    };
+  },
+
+  // Recover the normal portrait zoom as the boss walks in, without moving the aim point.
+  _followPortraitBoss(e, dt) {
+    const size = window.BastiCore.BossMotion.size;
+    const target = Math.min(this._portraitBossZoom,
+      (this.width/2 - 8) / (Math.abs(e.x) + 108*size),
+      (this.battleView.dockTop - 8 - this.cy) / (e.y + 28*size),
+      (this.cy - 8) / (184*size));
+    if (target <= this.camScale + .0001) return;
+    this.camScale = Math.min(target, this.camScale + dt * .09);
+    this._syncBattleView();
+    for (const other of this.enemies) {
+      if (other.type !== 'spec_catapult') continue;
+      this._containCatapult(other);
+      if (other.siegeX == null || other.siegeY == null) continue;
+      other.siegeX = Math.max(this.battleView.rawMinX + 54, Math.min(this.battleView.rawMaxX - 54, other.siegeX));
+      other.siegeY = Math.max(this.battleView.rawMinY + 106, Math.min(this.battleView.rawMaxY - 16, other.siegeY));
+    }
+  },
+
+  _fitBossFlank(e) {
+    const view = this.battleView;
+    if (!view) return;
+    const size = window.BastiCore.BossMotion.size;
+    const d = Math.hypot(e.x, e.y);
+    const roomX = Math.max(0, view.rawMaxX - 102 * size);
+    const roomY = Math.max(0, view.rawMaxY - 25 * size);
+    const high = Math.min(roomY, d * .74);
+    const low = Math.max(d * .34, Math.sqrt(Math.max(0, d*d - roomX*roomX)));
+    const y = Math.min(high, Math.max(low, e.y));
+    if (Math.abs(y-e.y) < .001 && Math.abs(e.x) <= roomX) return;
+    e.y = y;
+    e.x = (e.x < 0 ? -1 : 1) * Math.min(roomX, Math.sqrt(Math.max(0, d*d-y*y)));
+  },
+
   spawnEnemy(forceType, isElite, customPos) {
     if (this.enemies.length >= this._getMaxActiveEnemies()) return;
     if(forceType?.startsWith('spec_')){
@@ -8843,11 +8904,7 @@ window.BastiCore.Game = {
       // Preserve travel distance while keeping the shoulders inside the phone viewport.
       const distance=this.RANGE_RADIUS+34+Math.random()*18;
       const side=Math.random()<.5?-1:1;
-      const roomX=(this.width/2-8)/this.camScale-102;
-      const roomY=(this.height-(this._dockH||0)-this.cy-9)/this.camScale-12;
-      const minY=Math.sqrt(Math.max(0,distance**2-roomX**2));
-      const maxY=Math.max(0,Math.min(roomY,distance*.68));
-      y=Math.min(maxY,Math.max(minY,distance*(.22+Math.random()*.46)));
+      y=distance*(.36+Math.random()*.28);
       x=side*Math.sqrt(distance**2-y**2);
     } else if (forceType === 'spec_catapult') {
       const others = this.enemies.filter(o => o.type === 'spec_catapult' && o.hp > 0);
@@ -9001,6 +9058,7 @@ window.BastiCore.Game = {
     }
     const spawned=this.enemies[this.enemies.length-1];
     if(type==='boss'){
+      this._fitBossFlank(spawned);
       if (this.gameSpeed === 10 && this.isDevModeEnabled()) this.setDevSpeed(1);
       this.hideTutorialHand();
       this._tutLockedTask=null;
@@ -10794,10 +10852,10 @@ window.BastiCore.Game = {
       const hitY = this.getHitY(e);
       // A tap on the enlarged head or shoulders also locks the cannons.
       const dy=wy-hitY;
-      const dBody = Math.hypot(wx-e.x,e.bossMeta?Math.max(0,Math.abs(dy)-68):dy);
+      const dBody = Math.hypot(wx-e.x,e.bossMeta?Math.max(0,Math.abs(dy)-e.hitOffsetY*.65):dy);
       const dFoot = Math.hypot(wx - e.x, wy - e.y);
       const dist = Math.min(dBody, dFoot);
-      const limit = Math.max(maxNearSnap, (e.radius || 18) + snapPad);
+      const limit = Math.max(maxNearSnap, (e.bossMeta ? 42 * window.BastiCore.BossMotion.size : e.radius || 18) + snapPad);
 
       if (dist <= limit) {
         const prioBonus = e.type === 'boss' ? 18 : (e.isElite ? 8 : (e.range ? 5 : 0));
@@ -11860,6 +11918,12 @@ window.BastiCore.Game = {
     }
 
     this.separateEnemies(citRx, citRy);
+    if (this._bossView) {
+      for (const e of this.enemies) if (e.type === 'boss') {
+        this._fitBossFlank(e);
+        if (this._portraitBossZoom) this._followPortraitBoss(e, dt);
+      }
+    }
     this.updateEnemyProjectiles(dt);
     if (this.state !== 'playing') return;
     this.updateEnemySlashes(dt);

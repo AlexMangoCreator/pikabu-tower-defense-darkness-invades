@@ -5,7 +5,7 @@
 // - 4-stage Ground-Eruption + Elastic Air-Hop & Bounce animation for all 25 unique boss impacts
 // Coordinates are measured in a 200-unit square, soles at (100,180).
 window.BastiCore.BossMotion = (() => {
-  const size = 1.46;
+  const size = 1.46 * 1.5;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
   const lerp = (a, b, t) => a + (b - a) * t;
