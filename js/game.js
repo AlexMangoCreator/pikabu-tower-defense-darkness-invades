@@ -4895,7 +4895,8 @@ window.BastiCore.Game = {
     this.syncSoundButtons();
     this.checkLeagueRewards(true);
     this.refreshMenuStats();
-    window.BastiCore.DailyChest.open(this);
+    this._dailyChestPending = true;
+    this.syncRotateHint();
     window.BastiCore.Audio.playMusic('menu');
 
     const fillEl = document.getElementById('loader-fill');
@@ -5468,6 +5469,10 @@ window.BastiCore.Game = {
     const show = isPortraitPhone;
     const changed = ov.classList.contains('hidden') === show;
     ov.classList.toggle('hidden', !show);
+    if (!show && this._dailyChestPending) {
+      this._dailyChestPending = false;
+      window.BastiCore.DailyChest.open(this);
+    }
     if (changed) {
       window.BastiCore.Audio.setSystemMuted(show || document.hidden || !!window.BastiCore.SDK._adPlaying || !!window.BastiCore.SDK._authOpening);
     }
@@ -6133,7 +6138,7 @@ window.BastiCore.Game = {
     const instantButtons = new WeakSet();
     document.addEventListener('click', e => {
       const btn = e.target.closest?.('button, [role="button"]');
-      if (!btn || btn.matches(':disabled, [aria-disabled="true"], .buy-btn, #btn-audio-sfx-ico') ||
+      if (!btn || btn.matches(':disabled, [aria-disabled="true"], .buy-btn, #btn-audio-sfx-ico, #btn-story-next') ||
           instantButtons.has(btn) || window.BastiCore.SDK._adPlaying) return;
       const audio = window.BastiCore.Audio;
       if (!audio.ctx || audio.ctx.state !== 'running') audio.unlock();

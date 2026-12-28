@@ -959,6 +959,15 @@ window.BastiCore.Audio = {
     [293.66, 392.0, 587.33].forEach((freq, idx) => this._tone(now + 0.16 + idx * 0.04, 0.28, freq, freq, 0.068, 'triangle', 1350));
   },
 
+  playPageTurn() {
+    if (!this._ready()) return;
+    const t = this.ctx.currentTime;
+    // Paper lifts, slides and settles. Keep the rustle below the bright treble.
+    this._noise(t, 0.095, 460, 900, 0.065, 'bandpass', 0.85);
+    this._noise(t + 0.045, 0.19, 1220, 360, 0.115, 'lowpass', 0.64);
+    this._brownNoise(t + 0.155, 0.105, 520, 105, 0.085);
+  },
+
   playCardPick() {
     if (!this._ready()) return;
     const t = this.ctx.currentTime;

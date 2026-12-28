@@ -191,6 +191,10 @@ window.BastiCore.Steward = (() => {
   function advance(skip) {
     if (B.Game.state !== 'intro') return;
     if (skip && pages[page]?.finale) return;
+    if (!skip && !pages[page]?.finale) {
+      if (page + 1 < pages.length) B.Audio.playPageTurn();
+      else B.Audio.playClick();
+    }
     if ((!skip || pages[page + 1]?.finale) && ++page < pages.length) return showPage();
     byId('screen-intro').classList.add('hidden');
     const cb = storyDone;
@@ -212,7 +216,6 @@ window.BastiCore.Steward = (() => {
       return true;
     }
     if (k === 'enter' || k === ' ') {
-      B.Audio.playClick();
       advance(false);
       return true;
     }
@@ -447,7 +450,10 @@ window.BastiCore.Steward = (() => {
       if (pages[page]?.finale) advance(false);
     }));
     byId('btn-story-skip').addEventListener('click', act(() => advance(true)));
-    byId('btn-story-next').addEventListener('click', act(() => advance(false)));
+    byId('btn-story-next').addEventListener('click', () => {
+      B.Audio.unlock();
+      advance(false);
+    });
     byId('btn-realm-claim').addEventListener('click', act(() => claim(false)));
     byId('btn-realm-double').addEventListener('click', act(() => claim(true)));
     reset();

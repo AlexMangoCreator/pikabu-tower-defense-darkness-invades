@@ -6388,3 +6388,35 @@ html, body, #game-wrapper {
   }
 }
 /* === V177_MOBILE_TABLET_PLACEMENT_LEFT_END === */
+
+/* Keep the resource slots independent of the current number of digits. */
+#game-wrapper #hud .res-bar {
+  width: clamp(72px, 11vw, 180px) !important;
+  flex: 0 0 auto !important;
+}
+#game-wrapper #hud .res-val {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width:681px) and (max-width:1200px) and (min-height:501px) {
+  #game-wrapper #hud .res-bar { width: 106px !important; }
+}
+
+@media (min-width:600px) and (max-width:680px) and (min-height:501px) {
+  #game-wrapper #hud .res-bar { max-width: 72px !important; }
+}
+
+@media (min-width:681px) and (max-width:740px) and (min-height:501px) {
+  #game-wrapper #hud .res-bar { width: 92px !important; padding: 0 5px 0 27px !important; }
+  #game-wrapper #hud .res-val { font-size: 14px !important; }
+}
+
+/* Match syncRotateHint before the SDK, fonts and game code have loaded. */
+@media (pointer:coarse) and (orientation:portrait) and (max-width:599px) {
+  #game-wrapper #rotate-hint-overlay {
+    display: flex !important;
+    background: #101c27 !important;
+  }
+  #game-wrapper #screen-menu { visibility: hidden !important; }
+  #daily-chest[open], #daily-chest[open]::backdrop { display: none !important; }
+}
