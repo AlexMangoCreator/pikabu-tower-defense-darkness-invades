@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Защита Башни: Вторжение Тьмы</title>
+  <link rel="icon" type="image/webp" href="assets/icons/ico_tab_defense.webp" />
+  <meta name="description" content="Защити Цитадель от орд нежити и монстров! 25 миров, круговые укрепления, эволюция башен и боссы." />
+  <meta property="og:title" content="Защита Башни: Вторжение Тьмы" />
+  <meta property="og:description" content="Оборона Цитадели: 25 миров, круговые стены, эволюция башен и эпические боссы." />
+  <link rel="stylesheet" href="css/fonts.css?v=107" />
+  <link rel="stylesheet" href="css/style.css?v=12281120" />
+  <link rel="stylesheet" href="css/panels.css?v=12282002" />
+  <link rel="stylesheet" href="css/treasure.css?v=155" />
+</head>
+<body>
+  <div id="game-wrapper">
+    <canvas id="game-canvas"></canvas>
+
+    <!-- Верхняя игровая панель HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-left">
+        <div class="res-bar" title="Золото" data-i18n-title="title_gold">
+          <div class="res-emblem emb-gold" data-ui-icon="gold"></div>
+          <span id="res-gold" class="res-val">0</span>
+        </div>
+        <div class="res-bar" title="Кристаллы душ" data-i18n-title="title_crystals">
+          <div class="res-emblem emb-crystal" data-ui-icon="crystal"></div>
+          <span id="res-crystals" class="res-val">0</span>
+        </div>
+        <div class="res-bar" title="Повержено" data-i18n-title="title_kills">
+          <div class="res-emblem emb-skull" data-ui-icon="skull"></div>
+          <span id="res-kills" class="res-val">0</span>
+        </div>
+        <button id="deck-btn" type="button" hidden><img src="assets/icons/card_fast_skills.webp?v=94" alt=""><b id="deck-count">0</b></button>
+      </div>
+
+      <div class="hud-center">
+        <div class="wave-plate">
+          <div class="world-crest" id="world-icon" data-ui-icon="world0"></div>
+          <div class="wave-meta">
+            <div class="wave-row">
+              <span id="world-num-badge" class="world-num-badge">МИР 1</span>
+              <span class="wave-lbl" data-i18n="wave">ВОЛНА</span>
+              <span id="wave-num" class="wave-num">1</span>
+            </div>
+            <div class="wave-sub-row">
+              <span id="world-name" class="world-name">Изумрудные луга</span>
+            </div>
+            <div class="wave-bar-shell">
+              <div id="wave-progress-fill" class="wave-bar-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="diff-plate" class="diff-plate hidden">
+          <span class="diff-star">★</span>
+          <span id="diff-plate-text">СЛОЖНОСТЬ ×2</span>
+          <span class="diff-star">★</span>
+        </div>
+
+        <div id="boss-bar-wrap" class="boss-plate hidden">
+          <div class="boss-title-row">
+            <span class="boss-ico" data-ui-icon="bossSkull"></span>
+            <span id="boss-name-label" data-i18n="boss_name">ВЛАДЫКА СКЛЕПА</span>
+          </div>
+          <div class="boss-bar-shell">
+            <div id="boss-fill" class="boss-bar-fill"></div>
+            <span id="boss-hp-text" class="boss-hp-txt"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="ctrl-row">
+          <button id="btn-hud-records" class="game-sq-btn btn-league-gold" title="Зал Славы" data-i18n-title="title_hall">
+            <span class="hud-trophy-ico" data-ui-icon="trophy"></span>
+            <span id="hud-rank-pill" class="hud-rank-pill"><span class="hud-rk-word">ЛИГА</span> <span class="hud-rk-num">1</span><span class="hud-rk-tot">/15</span></span>
+            <span id="hud-ach-dot" class="hud-ach-dot hidden"></span>
+          </button>
+          <button id="btn-speed" class="game-sq-btn btn-blue" title="Скорость боя" data-i18n-title="title_speed">
+            <span id="speed-label" class="sq-txt">1x</span>
+          </button>
+          <button id="btn-sound" class="game-sq-btn btn-olive" title="Звук и музыка" data-i18n-title="title_sound" data-ui-icon="soundOn"></button>
+          <button id="btn-pause" class="game-sq-btn btn-amber" title="Пауза" data-i18n-title="title_pause" data-ui-icon="pause"></button>
+        </div>
+        <button id="btn-bonus" class="bonus-chest-btn hidden">
+          <span class="bonus-ico" data-ui-icon="chest"></span>
+          <span class="bonus-copy" data-i18n="bonus_claim">БОНУС</span>
+          <span class="bonus-val" id="bonus-val-text">+35</span>
+          <span class="bonus-coin-ico" data-ui-icon="gold"></span>
+        </button>
+        <!-- V2.1_WALL_AID_START -->
+        <button id="btn-wall-aid" class="wall-aid-btn hidden" type="button">
+          <span class="wa-thumb" id="wall-aid-thumb"></span>
+          <span class="wa-body">
+            <span class="wa-kicker" id="wall-aid-kicker" data-i18n="wall_aid_badge">СТРОИТЕЛИ ГОТОВЫ!</span>
+            <span class="wa-title" id="wall-aid-title">Поставить стену</span>
+          </span>
+          <span class="wa-timer-bar"><span id="wall-aid-bar-fill" class="wa-timer-fill"></span></span>
+        </button>
+        <!-- V2.1_WALL_AID_END -->
+      </div>
+    </div>
+
+    <!-- Баннер выбора площадки при установке башни -->
+    <div id="placement-banner" class="placement-strip hidden">
+      <span class="place-pin-ico" data-ui-icon="targetPin"></span>
+      <span id="placement-text" class="place-txt" data-i18n="place_hint">Выберите светящуюся площадку на Цитадели!</span>
+      <div class="place-btns">
+        <button id="btn-auto-place" class="tac-btn tac-green" data-i18n="auto_place">АВТО</button>
+        <button id="btn-cancel-place" class="tac-btn tac-grey" data-i18n="cancel">ОТМЕНА</button>
+      </div>
+    </div>
+
+    <!-- Боевые навыки справа -->
+    <div id="skills-bar" class="hidden">
+      <button id="skill-meteor" class="skill-tile sk-red" data-skill="meteor">
+        <span class="sk-key">Q</span>
+        <span class="sk-svg" data-ui-icon="skMeteor"></span>
+        <div class="sk-cd" id="cd-meteor"></div>
+      </button>
+      <button id="skill-frost" class="skill-tile sk-blue" data-skill="frost">
+        <span class="sk-key">W</span>
+        <span class="sk-svg" data-ui-icon="skFrost"></span>
+        <div class="sk-cd" id="cd-frost"></div>
+      </button>
+      <button id="skill-overdrive" class="skill-tile sk-gold" data-skill="overdrive">
+        <span class="sk-key">E</span>
+        <span class="sk-svg" data-ui-icon="skOverdrive"></span>
+        <div class="sk-cd" id="cd-overdrive"></div>
+      </button>
+    </div>
+
+    <!-- V9.0_DEV_SLIDERS_START -->
+    <div id="dev-test-panel" class="dev-test-panel hidden" aria-label="Test Controls">
+      <button id="btn-dev-toggle" class="dev-toggle-btn" type="button">⚙ <span data-i18n="dev_panel_btn">ТЕСТ</span></button>
+      <div id="dev-panel-body" class="dev-panel-body">
+        <div class="dev-row">
+          <div class="dev-row-head">
+            <span data-i18n="dev_speed_lbl">Скорость</span>
+            <b id="dev-speed-val">1.0x</b>
+          </div>
+          <input id="dev-speed-slider" class="dev-slider" type="range" min="0.5" max="10" step="0.5" value="1" />
+          <div class="dev-presets">
+            <button type="button" class="dev-pre-btn active" data-dev-spd="1">1x</button>
+            <button type="button" class="dev-pre-btn" data-dev-spd="2">2x</button>
+            <button type="button" class="dev-pre-btn" data-dev-spd="5">5x</button>
+            <button type="button" class="dev-pre-btn" data-dev-spd="10">10x</button>
+          </div>
+        </div>
+        <div class="dev-row">
+          <div class="dev-row-head">
+            <span data-i18n="dev_enemies_lbl">Враги</span>
+            <b id="dev-enemies-val">×1.0</b>
+          </div>
+          <input id="dev-enemies-slider" class="dev-slider dev-sl-red" type="range" min="0.5" max="3" step="0.1" value="1" />
+        </div>
+        <div class="dev-row">
+          <div class="dev-row-head">
+            <span data-i18n="dev_levels_lbl">Уровни</span>
+            <b id="dev-diff-val">×1</b>
+          </div>
+          <div class="dev-presets dev-jump-row">
+            <button type="button" class="dev-pre-btn dev-jump-btn" data-dev-jump="w1">+1в</button>
+            <button type="button" class="dev-pre-btn dev-jump-btn" data-dev-jump="m1">+1М</button>
+            <button type="button" class="dev-pre-btn dev-jump-btn" data-dev-jump="m5">+5М</button>
+            <button type="button" class="dev-pre-btn dev-jump-btn is-diff" data-dev-jump="d1">+1 Сл</button>
+          </div>
+        </div>
+        <div id="dev-telemetry" class="dev-telemetry">М1 • В1 • Врагов: 11</div>
+      </div>
+    </div>
+    <!-- V9.0_DEV_SLIDERS_END -->
+
+    <!-- V3.8_SKILL_TOOLTIP_START -->
+    <!-- Компактная подсказка навыков Q / W / E при удержании мыши -->
+    <div id="skill-tooltip" class="skill-tooltip hidden" role="tooltip" aria-hidden="true">
+      <div class="sk-tip-head">
+        <span id="sk-tip-key" class="sk-tip-key">Q</span>
+        <span id="sk-tip-title" class="sk-tip-title">МЕТЕОРИТ</span>
+        <span id="sk-tip-cd" class="sk-tip-cd">14с</span>
+      </div>
+      <div id="sk-tip-rows" class="sk-tip-rows"></div>
+      <div class="sk-tip-arrow"></div>
+    </div>
+    <!-- V3.8_SKILL_TOOLTIP_END -->
+
+    <!-- Нижний игровой док прокачки -->
+    <div id="bottom-dock" class="hidden">
+      <div class="dock-inner">
+        <div class="dock-tabs">
+          <button class="dock-tab tab-attack active" data-tab="attack">
+            <span class="tab-key">1</span>
+            <span class="tab-label" data-i18n="tab_attack">АТАКА</span>
+          </button>
+          <button class="dock-tab tab-defense" data-tab="defense">
+            <span class="tab-key">2</span>
+            <span class="tab-label" data-i18n="tab_defense">ЗАЩИТА</span>
+          </button>
+          <button class="dock-tab tab-turrets" data-tab="turrets">
+            <span class="tab-key">3</span>
+            <span class="tab-label" data-i18n="tab_turrets">БАШНИ</span>
+            <span id="turret-slots-badge" class="slots-pill">0/4</span>
+          </button>
+          <button class="dock-tab tab-guard" data-tab="guard">
+            <span class="tab-key">4</span><span data-ui-icon="tabGuard" class="guard-icon"></span>
+            <span class="tab-label" data-i18n="tab_guard">ГВАРДИЯ</span>
+            <span id="guard-slots-badge" class="slots-pill">0/12</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="dock-tray">
+        <div class="dock-inner">
+          <div id="dock-grid" class="dock-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Эпический баннер мира и сложности (не блокирует клики и не перекрывает Цитадель) -->
+    <div id="world-stage-banner" class="world-stage-banner hidden">
+      <div class="wsb-top">
+        <span id="wsb-world-num" class="wsb-world">МИР 1</span>
+        <span id="wsb-diff-pill" class="wsb-diff hidden">СЛОЖНОСТЬ ×2</span>
+      </div>
+      <div id="wsb-biome" class="wsb-biome">Изумрудные луга</div>
+      <div id="wsb-note" class="wsb-note hidden"></div>
+    </div>
+
+    <aside id="steward-line" class="hidden" aria-live="polite">
+      <img src="assets/icons/npc_servant.webp?v=67" alt="">
+      <span></span>
+    </aside>
+
+    <div id="screen-intro" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="story-title">
+      <section class="royal-card">
+        <div class="royal-portrait"><img src="assets/icons/npc_servant.webp?v=67" alt="" draggable="false"></div>
+        <div class="royal-dialogue">
+          <div id="story-realm-badge" class="story-realm-badge hidden"></div>
+          <h2 id="story-title" data-i18n="steward_name"></h2>
+          <p id="story-page" aria-live="polite"></p>
+          <div class="story-progress" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="story-controls">
+            <button type="button" class="royal-btn secondary" id="btn-story-skip" data-i18n="story_skip"></button>
+            <button type="button" class="royal-btn" id="btn-story-next"></button>
+          </div>
+        </div>
+      </section>
+      <section id="kingdom-finale">
+        <img id="dawn-art" width="1024" height="512" alt="" draggable="false">
+        <h2 id="dawn-title"></h2>
+        <p id="dawn-text"></p>
+        <button type="button" class="big-play-btn" id="dawn-ok"></button>
+      </section>
+    </div>
+
+    <div id="screen-cards" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="card-title">
+      <section class="choice-box">
+        <h2 id="card-title"></h2>
+        <p id="card-sub" class="card-sub" hidden></p>
+        <div id="card-picks"></div>
+        <button id="card-reroll" hidden></button>
+        <button id="deck-close" hidden></button>
+      </section>
+    </div>
+    <div id="screen-realm" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="realm-heading">
+      <section class="royal-card">
+        <div class="royal-victory">
+          <h2 id="realm-heading" data-i18n="realm_cleared"></h2>
+          <div id="realm-completed"></div>
+          <div class="royal-loot"><div class="go-chest-rays"></div><div class="go-chest-art" data-ui-icon="chest"></div></div>
+          <div id="realm-art" hidden></div><div class="royal-amounts">
+            <span><i data-ui-icon="gold"></i><b id="realm-gold"></b></span>
+            <span><i data-ui-icon="crystal"></i><b id="realm-crystals"></b></span>
+          </div>
+        </div>
+        <div class="royal-dialogue">
+          <div class="royal-praise">
+            <img src="assets/icons/npc_servant.webp?v=67" alt="">
+            <p data-i18n="steward_praise"></p>
+          </div>
+          <button type="button" class="royal-btn double" id="btn-realm-double">
+            <span class="ad-play-badge" data-i18n="ad_badge_txt">▶</span><span data-i18n="realm_double"></span>
+          </button>
+          <button type="button" class="royal-btn" id="btn-realm-claim" data-i18n="realm_claim"></button>
+        </div>
+      </section>
+    </div>
+
+    <!-- Главное меню -->
+    <div id="screen-menu" class="overlay menu-backdrop">
+      <div class="game-frame menu-frame">
+        <div class="frame-header">
+          <button id="btn-lang" class="mini-pill-btn">
+            <span class="mini-ico" data-ui-icon="globe"></span>
+            <span>RU / EN</span>
+          </button>
+          <button id="btn-menu-sound" class="game-sq-btn btn-olive" data-ui-icon="soundOn"></button>
+        </div>
+
+        <div class="hero-crest-wrap">
+          <div class="hero-crest" data-ui-icon="brandCrest"></div>
+          <h1 class="game-title">
+            <span class="gt-main" data-i18n="title_main">ЗАЩИТА БАШНИ</span>
+            <span class="gt-sub" data-i18n="title_sub">ВТОРЖЕНИЕ ТЬМЫ</span>
+          </h1>
+          <p class="game-tagline" data-i18n="subtitle">Оборона Цитадели • 25 миров • Круговые стены</p>
+        </div>
+
+        <div class="arena-progress-strip">
+          <div class="arena-stat-card">
+            <span class="asc-ico" data-ui-icon="trophy"></span>
+            <div class="asc-body">
+              <span class="asc-lbl" data-i18n="best_wave">РЕКОРД</span>
+              <b id="menu-best" class="asc-val">1</b>
+            </div>
+          </div>
+          <div class="arena-stat-card">
+            <span class="asc-ico" data-ui-icon="crystal"></span>
+            <div class="asc-body">
+              <span class="asc-lbl" data-i18n="crystals_bank">КРИСТАЛЛЫ</span>
+              <b id="menu-crystals" class="asc-val">0</b>
+            </div>
+          </div>
+        </div>
+
+
+
+        <button id="btn-play" class="big-play-btn">
+          <span class="play-main-row">
+            <span class="play-ico" data-ui-icon="tabAttack"></span>
+            <span id="btn-play-txt" data-i18n="play">В БОЙ!</span>
+          </span>
+          <span id="btn-play-sub" class="resume-pill hidden"></span>
+        </button>
+        <button id="btn-menu-meta" class="meta-open-btn">
+          <span class="meta-btn-ico" data-ui-icon="chest"></span>
+          <span data-i18n="meta_btn">УСИЛЕНИЯ</span>
+          <span id="menu-meta-badge" class="meta-badge hidden">0</span>
+        </button>
+        <button id="btn-menu-map" class="menu-map-btn" type="button">
+          <span class="mm-ico" aria-hidden="true"><img class="mm-ico-img" src="assets/icons/icon_world_map.webp?v=12251641" alt="" draggable="false"/></span>
+          <span data-i18n="map_btn">КАРТА МИРОВ</span>
+        </button>
+        <!-- V1.7_MENU_ROW_START -->
+        <div class="menu-sec-row">
+          <button id="btn-menu-records" class="menu-hall-btn">
+            <span class="mh-ico" data-ui-icon="trophy"></span>
+            <span data-i18n="hall_btn">РЕКОРДЫ И ЛИГА</span>
+            <span id="menu-ach-badge" class="meta-badge hidden">0</span>
+          </button>
+          <button id="btn-menu-reset" class="menu-reset-btn" title="Сбросить прогресс" data-i18n-title="title_reset">
+            <svg class="reset-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12a8 8 0 1 1 2.35 5.65" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M4 7v5h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span data-i18n="reset_short">СБРОС</span>
+          </button>
+        </div>
+        <!-- V1.7_MENU_ROW_END -->
+        <div id="asset-loader-bar" class="loader-strip">
+          <div class="loader-track"><div id="loader-fill" class="loader-fill"></div></div>
+        </div>
+        <div class="ver-stamp">v9.1 • 25</div>
+      </div>
+    </div>
+
+    <!-- Пауза -->
+    <div id="screen-pause" class="overlay hidden">
+      <div class="game-frame small-frame">
+        <div class="frame-banner-ribbon">
+          <div class="frame-banner-title" data-i18n="paused">ПАУЗА</div>
+        </div>
+        <button id="btn-resume" class="big-play-btn" data-i18n="resume">ПРОДОЛЖИТЬ</button>
+        <!-- V1.7_PAUSE_HALL_START -->
+        <button id="btn-pause-records" class="menu-hall-btn pause-hall-btn">
+          <span class="mh-ico" data-ui-icon="trophy"></span>
+          <span data-i18n="hall_btn">РЕКОРДЫ И ЛИГА</span>
+        </button>
+        <button id="btn-pause-map" class="menu-map-btn pause-map-btn" type="button">
+          <span class="mm-ico" aria-hidden="true"><img class="mm-ico-img" src="assets/icons/icon_world_map.webp?v=12251641" alt="" draggable="false"/></span>
+          <span data-i18n="map_btn">КАРТА МИРОВ</span>
+        </button>
+        <!-- V1.7_PAUSE_HALL_END -->
+        <button id="btn-quit" class="sec-game-btn" data-i18n="to_menu">В ГЛАВНОЕ МЕНЮ</button>
+        <div class="pause-save-note" data-i18n="pause_save_note">Прогресс боя сохранится автоматически</div>
+      </div>
+    </div>
+
+    <!-- V3.7_REVIVE_MODAL_START -->
+    <!-- Окно «Второй шанс» (продолжить бой за рекламу, 1 раз за забег) -->
+    <div id="screen-revive" class="overlay hidden">
+      <div class="game-frame small-frame revive-frame">
+        <div class="frame-banner-ribbon is-revive">
+          <div class="frame-banner-title" data-i18n="revive_title">ВТОРОЙ ШАНС!</div>
+        </div>
+        <div class="revive-wave-chip">
+          <span data-i18n="wave">ВОЛНА</span>
+          <b id="revive-wave-val">1</b>
+        </div>
+        <div class="revive-perks">
+          <div class="rv-perk"><span>★</span><span data-i18n="revive_perk_hp">100% HP Цитадели и полный Щит</span></div>
+          <div class="rv-perk"><span>★</span><span data-i18n="revive_perk_blast">Ударная волна сметёт ближних врагов</span></div>
+          <div class="rv-perk"><span>★</span><span data-i18n="revive_perk_walls">Стена с полным HP и 5 сек. защиты</span></div>
+        </div>
+        <button id="btn-revive-ad" class="ad-cta-btn revive-ad-btn" type="button">
+          <span class="ad-play-badge" data-i18n="ad_badge_txt">▶</span>
+          <span data-i18n="revive_ad_btn">ПРОДОЛЖИТЬ ЗА РЕКЛАМУ</span>
+        </button>
+        <button id="btn-revive-skip" class="sec-game-btn revive-skip-btn" type="button" data-i18n="revive_skip_btn">ЗАВЕРШИТЬ БОЙ</button>
+      </div>
+    </div>
+
+    <!-- Экран показа рекламного ролика -->
+    <div id="ad-demo-overlay" class="overlay ad-demo-overlay hidden">
+      <div class="game-frame small-frame ad-demo-frame">
+        <div class="ad-demo-kicker" data-i18n="ad_demo_title">РЕКЛАМНЫЙ РОЛИК</div>
+        <div class="ad-demo-sub" data-i18n="ad_demo_sub">Подождите немного, награда скоро будет зачислена...</div>
+        <div class="ad-demo-bar"><div id="ad-demo-fill" class="ad-demo-fill"></div></div>
+        <div id="ad-demo-timer" class="ad-demo-timer">1.5s</div>
+      </div>
+    </div>
+    <!-- V3.7_REVIVE_MODAL_END -->
+
+    <!-- Экран поражения с Сундуком Награды за Попытку -->
+    <div id="screen-gameover" class="overlay hidden">
+      <div class="game-frame gameover-frame">
+        <div class="frame-banner-ribbon is-danger">
+          <div class="frame-banner-title danger" data-i18n="game_over">ЦИТАДЕЛЬ ПАЛА</div>
+        </div>
+
+        <!-- Красивый сундук с наградой за попытку -->
+        <div class="go-chest-showcase">
+          <div class="go-chest-rays"></div>
+          <div class="go-chest-art" data-ui-icon="chest"></div>
+          <div class="go-chest-info">
+            <div class="go-chest-label" data-i18n="go_chest_title">СУНДУК ЗА ПОПЫТКУ</div>
+            <div class="go-chest-payout">
+              <span id="go-chest-total">+0</span>
+              <span class="go-chest-gem" data-ui-icon="crystal"></span>
+            </div>
+            <div class="go-chest-sub" data-i18n="go_walls_carry_hint">Укрепления и бонусы остаются навсегда!</div>
+          </div>
+        </div>
+
+        <!-- V3.7_DOUBLE_AD_BTN_START -->
+        <button id="btn-go-double-ad" class="ad-cta-btn go-double-btn hidden" type="button">
+          <span class="ad-play-badge" data-i18n="ad_badge_txt">▶</span>
+          <span id="go-double-lbl" data-i18n="go_double_btn">УДВОИТЬ ×2</span>
+          <span class="go-double-bonus"><span id="go-double-amt">+0</span><span class="go-double-gem" data-ui-icon="crystal"></span></span>
+        </button>
+        <!-- V3.7_DOUBLE_AD_BTN_END -->
+
+        <div class="report-board">
+          <div class="rb-row"><span data-i18n="reached_wave">Волна</span><b id="go-wave">1</b></div>
+          <div class="rb-row"><span data-i18n="reached_world">Мир</span><b id="go-world">—</b></div>
+          <div class="rb-row"><span data-i18n="defeated">Повержено</span><b id="go-kills">0</b></div>
+          <div class="rb-row">
+            <span data-i18n="go_attempt_reward">Награда сундука</span>
+            <b class="rb-crystal-val"><span id="go-attempt-crystals">+0</span><span class="inline-svg" data-ui-icon="crystal"></span></b>
+          </div>
+          <div class="rb-row">
+            <span data-i18n="earned_crystals">Собрано в бою</span>
+            <b class="rb-crystal-val"><span id="go-crystals">+0</span><span class="inline-svg" data-ui-icon="crystal"></span></b>
+          </div>
+          <div class="rb-row rb-bonus-row" id="go-gold-conv-row">
+            <span data-i18n="meta_gold_conv">За остаток золота</span>
+            <b class="rb-crystal-val"><span id="go-bonus-crystals">+0</span><span class="inline-svg" data-ui-icon="crystal"></span></b>
+          </div>
+        </div>
+
+        <div id="go-meta-teaser" class="go-meta-teaser"></div>
+
+        <button id="btn-go-meta" class="meta-open-btn is-gold-cta">
+          <span class="meta-btn-ico" data-ui-icon="chest"></span>
+          <span data-i18n="meta_title">УСИЛЕНИЯ ЦИТАДЕЛИ</span>
+          <span id="go-meta-badge" class="meta-badge hidden">0</span>
+        </button>
+        <button id="btn-go-checkpoint" class="big-play-btn go-cp-btn hidden" type="button">
+          <span class="go-cp-main"><svg class="wm-btn-flag" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.5l12 6.5-12 6.5z" fill="#ffe885" stroke="#141820" stroke-width="2.4" stroke-linejoin="round"/></svg><span data-i18n="go_checkpoint_btn">ПОВТОРИТЬ ЭТОТ МИР</span></span>
+          <span id="go-cp-sub" class="go-cp-sub">МИР 2 • ВОЛНА 11</span>
+        </button>
+        <div class="go-bottom-actions has-map">
+          <button id="btn-restart" class="big-play-btn" data-i18n="play_again">В БОЙ СНОВА</button>
+          <button id="btn-go-map" class="sec-game-btn go-map-btn" type="button" data-i18n="go_map_btn">КАРТА</button>
+          <button id="btn-go-menu" class="sec-game-btn" data-i18n="to_menu">МЕНЮ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Усиления Цитадели (3 круговые стены + 3 постоянных таланта) -->
+    <div id="screen-meta" class="overlay hidden">
+      <div class="game-frame meta-frame">
+        <div class="meta-head">
+          <div class="meta-title-box">
+            <h2 class="meta-title" data-i18n="meta_title">УСИЛЕНИЯ ЦИТАДЕЛИ</h2>
+            <div class="meta-sub" data-i18n="meta_sub">Круговые стены и постоянные бонусы — работают в каждом бою!</div>
+          </div>
+          <div class="meta-bank-pill">
+            <span class="meta-bank-ico" data-ui-icon="crystal"></span>
+            <b id="meta-crystals-val">0</b>
+          </div>
+        </div>
+        <div id="meta-tabs" class="meta-tabs">
+          <button type="button" class="meta-tab active" data-meta-tab="upgrades">
+            <span data-i18n="meta_tab_upgrades">УСИЛЕНИЯ</span>
+            <span id="meta-tab-upg-badge" class="meta-tab-badge hidden">0</span>
+          </button>
+          <button type="button" class="meta-tab" data-meta-tab="artifacts">
+            <span data-i18n="meta_tab_artifacts">АРТЕФАКТЫ</span>
+            <span id="art-count" class="meta-tab-cnt">0/25</span>
+            <span id="meta-tab-art-badge" class="meta-tab-badge hidden">0</span>
+          </button>
+        </div>
+        <div id="meta-shop-body" class="meta-shop-body"></div>
+        <div class="meta-foot">
+          <button id="btn-meta-play" class="big-play-btn meta-play-btn">
+            <span class="play-main-row">
+              <span class="play-ico" data-ui-icon="tabAttack"></span>
+              <span id="btn-meta-play-txt" data-i18n="play">В БОЙ!</span>
+            </span>
+            <span id="btn-meta-play-sub" class="resume-pill hidden"></span>
+          </button>
+          <button id="btn-meta-close" class="sec-game-btn meta-close-btn" data-i18n="meta_close">ЗАКРЫТЬ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- V1.7_MODALS_START -->
+    <!-- Живые уведомления в бою (Достижения, Новый рекорд, Обгон в лиге) -->
+        <!-- V2.7_TUT_HAND_START -->
+    <div id="boss-guide" class="hidden" role="status" aria-atomic="true"><strong></strong><span></span></div>
+    <!-- V169_LOWHP_GUIDE_START -->
+    <div id="lowhp-guide" class="lowhp-guide hidden" role="status" aria-atomic="true">
+      <div class="lhg-ico" aria-hidden="true"></div>
+      <div class="lhg-body">
+        <div class="lhg-title"></div>
+        <div class="lhg-msg"></div>
+        <div class="lhg-steps">
+          <span class="lhg-chip" data-lhg-step="regen"></span>
+          <span class="lhg-chip" data-lhg-step="shield"></span>
+          <span class="lhg-chip" data-lhg-step="hp"></span>
+        </div>
+      </div>
+    </div>
+    <!-- V169_LOWHP_GUIDE_END -->
+    <div id="tut-hand" class="tut-hand-wrap hidden" aria-hidden="true">
+      <div class="tut-hand-ripple"></div>
+      <div class="tut-hand-rot">
+        <div class="tut-hand-bob">
+          <img class="tut-hand-img" src="assets/icons/tut_hand.webp" alt="" draggable="false" />
+        </div>
+      </div>
+    </div>
+    <!-- V2.7_TUT_HAND_END -->
+    <div id="game-toast-stack" class="game-toast-stack"></div>
+
+    <!-- Зал Славы: Рекорды, Достижения и Лига игроков -->
+    <div id="screen-records" class="overlay hidden">
+      <div class="game-frame records-frame">
+        <div class="rec-head">
+          <div class="rec-title-wrap">
+            <span class="rec-head-ico" data-ui-icon="trophy"></span>
+            <div>
+              <h2 class="rec-title" data-i18n="hall_title">ЗАЛ СЛАВЫ</h2>
+              <div class="rec-sub" data-i18n="hall_sub">Личные рекорды, достижения, лиги и коллекция артефактов</div>
+            </div>
+          </div>
+          <div class="meta-bank-pill">
+            <span class="meta-bank-ico" data-ui-icon="crystal"></span>
+            <b id="rec-crystals-val">0</b>
+          </div>
+        </div>
+
+        <div class="rec-tabs">
+          <button class="rec-tab active" data-rec-tab="records" data-i18n="tab_records">РЕКОРДЫ</button>
+          <button class="rec-tab" data-rec-tab="achievements">
+            <span data-i18n="tab_ach">ДОСТИЖЕНИЯ</span>
+            <span id="rec-ach-tab-badge" class="rec-tab-badge hidden">0</span>
+          </button>
+          <button class="rec-tab" data-rec-tab="league"><span data-i18n="tab_league">ЛИГА</span><span id="rec-league-tab-badge" class="rec-tab-badge hidden">0</span></button>
+          <button class="rec-tab" data-rec-tab="bestiary">
+            <span data-i18n="tab_bestiary">ВРАГИ</span>
+            <span id="rec-best-tab-badge" class="rec-tab-badge is-best-pill hidden">0/59</span>
+          </button>
+</div>
+
+        <div id="records-body" class="records-body"></div>
+
+        <div class="rec-foot">
+          <button id="btn-records-reset" class="danger-outline-btn">
+            <svg class="reset-svg" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 12a8 8 0 1 1 2.35 5.65" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>
+              <path d="M4 7v5h5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span data-i18n="reset_btn_full">СБРОСИТЬ ПРОГРЕСС</span>
+          </button>
+          <button id="btn-records-close" class="sec-game-btn rec-close-btn" data-i18n="meta_close">ЗАКРЫТЬ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Карта 25 миров -->
+    <div id="screen-world-map" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="wm-title">
+      <div class="game-frame world-map-frame">
+        <div class="wm-head">
+          <div class="wm-title-block">
+            <div class="wm-title-row">
+              <span class="wm-title-ico" aria-hidden="true"><img class="mm-ico-img" src="assets/icons/icon_world_map.webp?v=12251641" alt="" draggable="false"/></span>
+              <h2 id="wm-title" class="wm-title" data-i18n="map_title">КАРТА 25 МИРОВ</h2>
+            </div>
+            <div class="wm-sub" data-i18n="map_sub">Выбирайте любой открытый мир • Прогресс и артефакты остаются навсегда</div>
+          </div>
+          <div class="wm-head-right">
+            <div id="wm-progress-pill" class="wm-progress-pill"></div>
+            <button id="btn-wm-x" class="audio-x-btn wm-x-btn" type="button" aria-label="Close">✕</button>
+          </div>
+        </div>
+        <div id="wm-diff-bar" class="wm-diff-bar hidden"></div>
+        <div id="wm-chapter-bar" class="wm-chapter-bar"></div>
+        <div id="world-map-body" class="world-map-body">
+          <div id="world-map-stage" class="world-map-stage"></div>
+        </div>
+        <div id="wm-footer" class="wm-footer"></div>
+      </div>
+    </div>
+
+    <!-- Безопасное подтверждение сброса прогресса (без перезагрузки!) -->
+    <div id="screen-reset-confirm" class="overlay hidden">
+      <div class="game-frame small-frame reset-confirm-frame">
+        <div class="frame-banner-ribbon is-danger">
+          <div class="frame-banner-title danger" data-i18n="reset_title">СБРОСИТЬ РЕЗУЛЬТАТЫ?</div>
+        </div>
+        <p class="reset-warn-text" data-i18n="reset_warn">Будут обнулены все личные рекорды, кристаллы, круговые стены, таланты и достижения. Начать путь с чистого листа?</p>
+        <div class="reset-confirm-btns">
+          <button id="btn-reset-cancel" class="sec-game-btn" data-i18n="cancel">ОТМЕНА</button>
+          <button id="btn-reset-confirm" class="danger-confirm-btn" data-i18n="reset_yes">ДА, СБРОСИТЬ</button>
+        </div>
+      </div>
+    </div>
+        <!-- V2.4_AUDIO_MODAL_START -->
+    <div id="screen-audio" class="overlay audio-overlay hidden">
+      <div class="game-frame small-frame audio-modal-frame">
+        <div class="audio-modal-head">
+          <div class="audio-modal-title" data-i18n="audio_title">ЗВУК И МУЗЫКА</div>
+          <button id="btn-audio-close" class="audio-x-btn" type="button" aria-label="Close">✕</button>
+        </div>
+
+        <div class="audio-mixer-box">
+          <div class="am-row">
+            <button id="btn-audio-sfx-ico" class="am-ico-btn" type="button" title="Звуки" data-i18n-title="sfx_label"></button>
+            <span class="am-lbl" data-i18n="sfx_label">Звуки</span>
+            <input id="audio-sfx-slider" class="am-slider am-sfx" type="range" min="0" max="100" value="100" />
+            <span id="audio-sfx-pct" class="am-pct">100%</span>
+          </div>
+          <div class="am-row">
+            <button id="btn-audio-mus-ico" class="am-ico-btn is-music" type="button" title="Музыка" data-i18n-title="music_label"></button>
+            <span class="am-lbl" data-i18n="music_label">Музыка</span>
+            <input id="audio-music-slider" class="am-slider am-music" type="range" min="0" max="100" value="72" />
+            <span id="audio-music-pct" class="am-pct">72%</span>
+          </div>
+        </div>
+
+        <button id="btn-audio-done" class="big-play-btn audio-done-btn" type="button" data-i18n="audio_done">ГОТОВО</button>
+      </div>
+    </div>
+    <!-- V2.4_AUDIO_MODAL_END -->
+    <!-- V4.5_ROTATE_HINT_START -->
+    <div id="rotate-hint-overlay" class="overlay rotate-hint-overlay hidden" role="dialog" aria-modal="true">
+      <div class="game-frame small-frame rotate-hint-frame">
+        <div class="rotate-phone-anim" aria-hidden="true">
+          <svg viewBox="0 0 64 64" width="64" height="64">
+            <rect x="20" y="8" width="24" height="44" rx="5" fill="#2c3e4f" stroke="#ffe26a" stroke-width="3.2"/>
+            <rect x="24" y="14" width="16" height="29" rx="2" fill="#5da85c"/>
+            <circle cx="32" cy="47.5" r="2" fill="#ffe26a"/>
+          </svg>
+        </div>
+        <div class="rotate-hint-title" data-i18n="rotate_title">ПОВЕРНИТЕ ЭКРАН</div>
+        <p class="rotate-hint-sub" data-i18n="rotate_sub">Игра работает в горизонтальном положении. Поверните устройство набок, чтобы продолжить!</p>
+        <button id="btn-rotate-skip" class="sec-game-btn rotate-skip-btn hidden" type="button" data-i18n="rotate_skip" hidden>Играть вертикально</button>
+      </div>
+    </div>
+    <!-- V4.5_ROTATE_HINT_END -->
+    <!-- V4.7_REWARD_MODAL_START -->
+    <div id="screen-reward-claimed" class="overlay reward-claimed-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="rc-title">
+      <div class="game-frame small-frame reward-claimed-frame">
+        <div class="frame-banner-ribbon is-reward">
+          <div id="rc-title" class="frame-banner-title" data-i18n="reward_doubled_title">НАГРАДА УДВОЕНА ×2!</div>
+        </div>
+
+        <div class="rc-chest-stage">
+          <div class="go-chest-rays"></div>
+          <div class="rc-chest-art" data-ui-icon="chest"></div>
+          <span id="rc-x2-badge" class="rc-x2-badge">×2</span>
+        </div>
+
+        <div id="rc-loot-grid" class="rc-loot-grid">
+          <div id="rc-gold-pill" class="rc-loot-pill is-gold">
+            <span class="rc-loot-ico" data-ui-icon="gold"></span>
+            <div class="rc-loot-meta">
+              <span class="rc-loot-lbl" data-i18n="reward_gold_lbl">Золото</span>
+              <b id="rc-gold-val" class="rc-loot-val">+0</b>
+            </div>
+          </div>
+          <div id="rc-crys-pill" class="rc-loot-pill is-crystal">
+            <span class="rc-loot-ico" data-ui-icon="crystal"></span>
+            <div class="rc-loot-meta">
+              <span class="rc-loot-lbl" data-i18n="reward_crys_lbl">Кристаллы</span>
+              <b id="rc-crys-val" class="rc-loot-val">+0</b>
+            </div>
+          </div>
+        </div>
+
+        <div class="rc-steward-note">
+          <img class="rc-steward-ava" src="assets/icons/npc_servant.webp?v=67" alt="" draggable="false" />
+          <span id="rc-sub" class="rc-sub-txt">Казна пополнена вдвое, Ваше Величество!</span>
+        </div>
+
+        <button id="btn-reward-ok" class="big-play-btn rc-ok-btn" type="button" data-i18n="reward_btn_ok">ОТЛИЧНО!</button>
+      </div>
+    </div>
+    <!-- V4.7_REWARD_MODAL_END -->
+    <!-- V4.8_PRESTIGE_MODAL_START -->
+    <div id="screen-prestige" class="overlay prestige-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pr-title">
+      <div class="game-frame prestige-frame is-grand">
+        <div class="frame-banner-ribbon is-prestige">
+          <div id="pr-title" class="frame-banner-title">ПОЗДРАВЛЯЕМ! СЛОЖНОСТЬ ×2</div>
+        </div>
+
+        <div class="pr-grand-grid">
+          <div class="pr-left-col">
+            <div class="pr-steward-stage">
+              <img class="pr-steward-portrait" src="assets/icons/npc_servant.webp?v=67" alt="" draggable="false" />
+              <div class="pr-steward-tag" data-i18n="steward_name">Камергер Олдрик</div>
+            </div>
+            <div class="pr-medal-card" id="pr-medal-card">
+              <div class="go-chest-rays"></div>
+              <div id="pr-medal-art" class="pr-medal-art"></div>
+              <div class="pr-rank-block">
+                <span class="pr-rank-kicker" data-i18n="prestige_medal_lbl">ВРУЧЁН КОРОЛЕВСКИЙ ОРДЕН</span>
+                <b id="pr-rank-name" class="pr-rank-name">ХРАНИТЕЛЬ 25 МИРОВ</b>
+                <span id="pr-medal-name" class="pr-medal-sub">Золотой Орден 25 Миров</span>
+                <span id="pr-tier-pill" class="pr-tier-pill">★ СЛОЖНОСТЬ ×2 ★</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pr-right-col">
+            <div class="pr-speech-box">
+              <p id="pr-steward-msg" class="pr-steward-msg"></p>
+            </div>
+
+            <div class="pr-reward-strip">
+              <span class="pr-rew-lbl" data-i18n="prestige_reward_lbl">КОРОЛЕВСКАЯ НАГРАДА:</span>
+              <span class="pr-rew-val"><span id="pr-crys-val">+40</span><span class="pr-rew-ico" data-ui-icon="crystal"></span></span>
+            </div>
+
+            <div class="pr-perks">
+              <div class="pr-perk"><span>⚔</span><span data-i18n="prestige_perk_foes">Возвращение в Изумрудные луга — враги и боссы стали грознее</span></div>
+              <div class="pr-perk"><span>★</span><span data-i18n="prestige_perk_loot">Повышенная добыча золота и кристаллов</span></div>
+              <div class="pr-perk"><span>🛡</span><span data-i18n="prestige_perk_walls">Сохранившиеся стены переходят в новый мир</span></div>
+            </div>
+
+            <button id="btn-prestige-go" class="big-play-btn pr-go-btn" type="button">ПРИНЯТЬ ВЫЗОВ! (×2)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <!-- V4.8_PRESTIGE_MODAL_END -->
+    <!-- V1.7_MODALS_END -->
+  </div>
+
+  <dialog id="daily-chest" aria-labelledby="daily-title">
+    <div class="daily-body">
+      <header><b></b><h2 id="daily-title"></h2></header>
+      <div class="daily-stage"><img class="daily-art" src="assets/icons/daily-chest.webp" alt="" draggable="false"></div>
+      <section>
+        <div class="daily-wallet">
+          <div><small></small><img src="assets/icons/ico_coin.webp" alt=""><output aria-live="off">?</output></div>
+          <div><small></small><img src="assets/icons/ico_gem.webp" alt=""><output aria-live="off">?</output></div>
+        </div>
+        <p></p>
+        <button type="button" autofocus></button>
+      </section>
+    </div>
+  </dialog>
+  <script src="js/i18n.js?v=12281121"></script>
+  <script src="js/ui_icons.js?v=12281120"></script>
+  <script src="js/gp_sdk.js?v=12281900"></script>
+  <script src="js/audio.js?v=12282004"></script>
+  <script src="js/svg_assets.js?v=12281210"></script>
+  <script src="js/boss_stories.js?v=12272145"></script>
+  <script src="js/steward.js?v=12281120"></script>
+  <script src="js/landscape.js?v=107"></script>
+  <script src="js/boss-motion.js?v=12272111"></script>
+  <script src="js/catapult-motion.js?v=107"></script>
+  <script src="js/relics_data.js?v=12271801"></script>
+  <script src="js/expansion.js?v=12282004"></script>
+  <script src="js/ally-motion.js?v=12271630"></script>
+  <script src="js/allies.js?v=12272245"></script>
+  <script src="js/world_map.js?v=12281120"></script>
+  <script src="js/daily.js?v=12271630"></script>
+  <script src="js/game.js?v=12282003"></script>
+  <script src="js/panels.js?v=12271129"></script>
+</body>
+</html>
