@@ -4899,17 +4899,35 @@ window.BastiCore.Game = {
     this.refreshMenuStats();
     const fillEl = document.getElementById('loader-fill');
     const barEl = document.getElementById('asset-loader-bar');
-    window.BastiCore.Assets.loadAll(pct => {
-      const percent = Math.floor(pct * 100);
-      fillEl.parentElement.setAttribute('aria-valuenow', percent);
-      fillEl.style.width = percent + '%';
-    }).catch(err => {
-      console.warn('Asset load partial fallback', err);
-    }).then(() => {
+    const retry = document.getElementById('boot-retry');
+    const caption = document.getElementById('boot-caption');
+    const loadGraphics = async () => {
+      retry.hidden = true;
+      caption.textContent = window.BastiCore.I18N.lang === 'en' ? 'Loading…' : 'Загрузка…';
+      try {
+        await window.BastiCore.Assets.loadAll(pct => {
+          const percent = Math.floor(pct * 100);
+          fillEl.parentElement.setAttribute('aria-valuenow', percent);
+          fillEl.style.width = percent + '%';
+        });
+      } catch (err) {
+        console.warn('Graphics not ready', err);
+        const en = window.BastiCore.I18N.lang === 'en';
+        caption.textContent = en ? 'Could not load graphics' : 'Не удалось загрузить графику';
+        retry.textContent = en ? 'Retry' : 'Повторить';
+        retry.hidden = false;
+        const again = () => {
+          window.removeEventListener('online', again);
+          retry.onclick = null;
+          loadGraphics();
+        };
+        retry.onclick = again;
+        window.addEventListener('online', again);
+        return;
+      }
       /* V174_PIKABU_RELEASE_AUDIT_BOOT */
       this.syncTurretPositions(1);
       this.initRingWallsForRun();
-      // Match the main loop's fallback if a sprite is still unavailable.
       try { this.render(); } catch (err) { console.warn('Initial scene render', err); }
       document.documentElement.classList.remove('booting');
       barEl.classList.add('is-done');
@@ -4933,7 +4951,8 @@ window.BastiCore.Game = {
       this._pendingLaunch = null;
       if (launch === 'resumeSavedRun') this.resumeSavedRun();
       else if (launch === 'startRun') this.startRun(this._pendingLaunchWorld || 1, this._pendingLaunchDiff || 1);
-    });
+    };
+    loadGraphics();
   },
 
   // === V5.3_PROP_GROUND_AND_NIGHT_START ===
@@ -5176,7 +5195,8 @@ window.BastiCore.Game = {
 
   resize() {
     if (this._skTipActiveId) this.hideSkillTooltip();
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this._lightCanvas = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+    this.dpr = this._canvasRatio();
     this.width = window.innerWidth;
     this.height = window.innerHeight;
     this.canvas.width = Math.round(this.width * this.dpr);
@@ -11985,6 +12005,9 @@ window.BastiCore.Game = {
       }
     } else {
       ctx.drawImage(srcCanvas, dx, dy, dw, dh);
+      if (freezeAlpha > 0 && sp.freezeCanvas === undefined) {
+        sp.freezeCanvas = window.BastiCore.Assets._makeFreezeBuffer(sp.canvas);
+      }
       if (freezeAlpha > 0 && sp.freezeCanvas) {
         ctx.save();
         ctx.globalAlpha = freezeAlpha;
@@ -12497,15 +12520,23 @@ window.BastiCore.Game = {
     this.drawCitadelHealthBar(ctx);
   },
 
+  _canvasRatio() {
+    const native = Math.min(window.devicePixelRatio || 1, 2);
+    if (!this._lightCanvas && !this._dense) return native;
+    const pixels = this._dense ? 510000 : 850000;
+    const floor = this._dense ? .65 : 1;
+    return Math.min(native, this._lightCanvas ? 1.5 : 2,
+      Math.max(floor, Math.sqrt(pixels / (window.innerWidth * window.innerHeight))));
+  },
+
   render() {
     const ctx = this.ctx;
     const nowMs = performance.now();
     const crowded = this.enemies.length > 32;
     // Keep HUD at native resolution. Limit fill cost in dense fights with hysteresis.
-    if(this.enemies.length>=96)this._dense=true;
-    else if(this.enemies.length<60)this._dense=false;
-    const native=Math.min(window.devicePixelRatio||1,2);
-    const target=this._dense?Math.min(native,Math.max(.65,Math.sqrt(510000/(this.width*this.height)))):native;
+    if(this.enemies.length >= (this._lightCanvas ? 56 : 96)) this._dense=true;
+    else if(this.enemies.length < (this._lightCanvas ? 36 : 60)) this._dense=false;
+    const target = this._canvasRatio();
     if(Math.abs(this.dpr-target)>.01){
       this.dpr=target;
       this.canvas.width=Math.round(this.width*target);
@@ -12951,6 +12982,7 @@ window.BastiCore.Game = {
 };
 
 window.addEventListener('DOMContentLoaded', async () => {
+  window.BastiCore.Assets.preloadTowers();
   await window.BastiCore.SDK.connectPikabu();
   window.BastiCore.Game.init();
 });

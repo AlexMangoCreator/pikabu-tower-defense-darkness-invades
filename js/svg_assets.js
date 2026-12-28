@@ -996,7 +996,7 @@ window.BastiCore.Assets = {
       this.sprites[item.key] = Object.assign({}, item, {
         canvas: finalImg,
         hitCanvas: item.bakeHit && !item.key.startsWith('enemyBoss') ? this._makeHitBuffer(finalImg) : null,
-        freezeCanvas: (item.key.startsWith('ally') || item.key.startsWith('enemy') || item.key.startsWith('spec_')) ? this._makeFreezeBuffer(finalImg) : null,
+        freezeCanvas: /^(ally|enemy|spec_)/.test(item.key) ? undefined : null,
         w: outW,
         h: outH,
         baseW,
@@ -1020,46 +1020,63 @@ window.BastiCore.Assets = {
     }
   },
 
+  // The timeout is a failure, never permission to start with a missing sprite.
+  async loadImage(img, url, priority = 'auto') {
+    img.decoding = 'async';
+    img.fetchPriority = priority;
+    for (let n = 0; n < 3; n++) {
+      if (n) await new Promise(resolve => setTimeout(resolve, n === 1 ? 350 : 1400));
+      const result = await new Promise(resolve => {
+        let settled = false;
+        const finish = status => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          img.onload = img.onerror = null;
+          resolve(status);
+        };
+        const timer = setTimeout(() => finish('timeout'), 35000);
+        img.onerror = () => finish('error');
+        img.onload = async () => {
+          try {
+            if (img.decode) await img.decode();
+            finish(img.naturalWidth && img.naturalHeight ? 'ready' : 'error');
+          } catch { finish('error'); }
+        };
+        img.src = n ? url + (url.includes('?') ? '&' : '?') + 'retry=' + n : url;
+      });
+      if (result === 'ready') return true;
+      if (result === 'timeout' || navigator.onLine === false) break;
+    }
+    return false;
+  },
+
   _requests: new Map(),
   _failedSources: new Set(),
+  _isTower(key) {
+    return /^(citadel|core|ballista|frost|tesla|mortar)T\d+$/.test(key);
+  },
   _loadSource(src) {
     const group = this.manifest.filter(item => item.src === src);
     if (!group.length || group.every(item => this.sprites[item.key])) return Promise.resolve();
     if (this._requests.has(src)) return this._requests.get(src);
-    const task = new Promise(resolve => {
-      const done = image => {
-        for (const item of group) {
-          if (this.sprites[item.key]) continue;
-          try { this._install(item, image); }
-          catch (err) { console.warn('Sprite unavailable', item.key, err); }
-        }
-        resolve();
-      };
-      const attempt = n => {
-        const img = new Image();
-        const finish = ok => {
-          clearTimeout(timer);
-          img.onload = img.onerror = null;
-          if (ok) {
-            this._failedSources.delete(src);
-            done(img);
-          } else if (n < 2 && navigator.onLine !== false) {
-            setTimeout(() => attempt(n+1), n ? 1500 : 350);
-          } else {
-            this._failedSources.add(src);
-            done(null);
-          }
-        };
-        const timer = setTimeout(() => finish(false), 15000);
-        img.decoding = 'async';
-        img.onload = () => finish(true);
-        img.onerror = () => finish(false);
-        img.src = this.spriteUrl(src);
-      };
-      attempt(0);
+    const img = new Image();
+    const priority = group.some(item => this._isTower(item.key)) ? 'high' : 'auto';
+    const task = this.loadImage(img, this.spriteUrl(src), priority).then(ok => {
+      for (const item of group) {
+        if (this.sprites[item.key]) continue;
+        try { this._install(item, ok ? img : null); }
+        catch (err) { console.warn('Sprite unavailable', item.key, err); }
+      }
+      if (group.every(item => this.sprites[item.key])) this._failedSources.delete(src);
+      else this._failedSources.add(src);
     }).finally(() => this._requests.delete(src));
     this._requests.set(src, task);
     return task;
+  },
+
+  preloadTowers() {
+    return this.prepare(this.manifest.filter(i => this._isTower(i.key)).map(i => i.key));
   },
 
   prepare(keys) {
@@ -1069,35 +1086,30 @@ window.BastiCore.Assets = {
   },
 
   async loadAll(onProgress) {
-    window.addEventListener('online', () => {
-      for (const src of this._failedSources) this._loadSource(src);
-    });
-    this.shadowCanvas = this._makeShadowSprite();
-    const saved = window.BastiCore.SDK.data?.activeRun;
-    const required = new Set();
-    if (saved) {
-      const world = Math.floor((saved.wave - 1) / 10);
-      required.add(window.BastiCore.Game.getWorldBossMeta(world)?.sprite);
-      required.add('citadelT' + saved.player?.citadelTier);
-      required.add('bossImpacts');
-      required.add('bossSpells');
+    if (!this.shadowCanvas) {
+      this.shadowCanvas = this._makeShadowSprite();
+      window.addEventListener('online', () => {
+        for (const src of this._failedSources) this._loadSource(src);
+      });
     }
-    const initial = this.manifest.filter(({key}) =>
-      required.has(key) || !/^(enemyBossW\d+|bossImpacts|bossSpells|citadelT(?:[4-9]|\d{2,}))$/.test(key));
+    const saved = window.BastiCore.SDK.data?.activeRun;
+    const world = Math.floor(((saved?.wave || 1) - 1) / 10);
+    const boss = window.BastiCore.Game.getWorldBossMeta(world).sprite;
+    // Later bosses are preloaded by startWave; all tower levels are available immediately.
+    const initial = this.manifest.filter(({key}) => key === boss || !/^enemyBossW\d+$/.test(key));
     const sources = [...new Set(initial.map(i => i.src))];
-    let loaded = 0, closed = false, timer;
-    const tasks = sources.map(src => this._loadSource(src).then(() => {
-      if (!closed) {
-        this.progress = ++loaded / sources.length;
-        onProgress?.(this.progress);
-      }
-    }));
-    // Icons share the existing startup deadline, including on slow connections.
-    tasks.push(...window.BastiCore.Icons.pending);
-    // A slow request can finish after the menu opens. Always install its sprite.
-    await Promise.race([Promise.all(tasks), new Promise(resolve => {timer = setTimeout(resolve, 4000);})]);
-    clearTimeout(timer);
-    closed = true;
+    let loaded = 0;
+    const advance = () => {
+      this.progress = ++loaded / (sources.length + 2);
+      onProgress?.(this.progress);
+    };
+    const tasks = sources.map(src => this._loadSource(src).then(advance));
+    const icons = window.BastiCore.Icons;
+    tasks.push(icons.finishLoading().then(advance));
+    await Promise.all(tasks);
+    if (icons.failed.size) throw new Error('Missing icons: ' + [...icons.failed].join(', '));
+    const missing = initial.filter(item => !this.sprites[item.key]);
+    if (missing.length) throw new Error('Missing sprites: ' + missing.map(i => i.key).join(', '));
     try { window.BastiCore.AllyMotion.init(); }
     catch (err) { console.warn('Guard animation unavailable, using static sprites',err); }
     this.ready = true;

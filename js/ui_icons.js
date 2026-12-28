@@ -72,17 +72,36 @@ window.BastiCore.Icons = {
 
   cache: new Map(),
   pending: [],
+  failed: new Set(),
   url(file) {
-    return 'assets/icons/' + file + '.webp?v=' + (/^(art_w|card_)/.test(file) ? 92 : 107);
+    const src = 'assets/icons/' + file + '.webp?v=' + (/^(art_w|card_)/.test(file) ? 92 : 107);
+    return this.cache.get(src)?.getAttribute('src') || src;
   },
   warm(src) {
     if (this.cache.has(src)) return this.cache.get(src);
     const img = new Image();
     this.cache.set(src, img);
-    img.decoding = 'async';
-    img.src = src;
-    if (img.decode) this.pending.push(img.decode().catch(() => this.cache.delete(src)));
+    this.pending.push(this._load(src, img));
     return img;
+  },
+  async _load(src, img) {
+    const ok = await window.BastiCore.Assets.loadImage(img, src);
+    if (!ok) {
+      this.failed.add(src);
+      return;
+    }
+    this.failed.delete(src);
+    const resolved = img.getAttribute('src');
+    for (const node of document.images) {
+      if (node.getAttribute('src') === src && node.complete && !node.naturalWidth) node.src = resolved;
+    }
+  },
+  async finishLoading() {
+    const tasks = this.pending.splice(0);
+    for (const src of this.failed) {
+      tasks.push(this._load(src, this.cache.get(src)));
+    }
+    await Promise.all(tasks);
   },
   preloadAll() {
     for (const file of Object.values(this.files)) this.warm(this.url(file));
@@ -93,7 +112,7 @@ window.BastiCore.Icons = {
     const c = cls || 'ui-svg';
     const file = this.files[name];
     if (!file) return '';
-    return `<img class="${c}" src="${this.url(file)}" alt="" decoding="async" draggable="false" onerror="this.style.opacity='0'" />`;
+    return `<img class="${c}" src="${this.url(file)}" alt="" decoding="async" draggable="false" />`;
   },
 
   hydrate(root) {
