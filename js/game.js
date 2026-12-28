@@ -1264,6 +1264,7 @@ window.BastiCore.Game = {
       const relief = [0.93, 0.82, 0.69, 0.58, 0.59, 0.60, 0.54, 0.59, 0.62, 0.68];
       hp = Math.round(hp * relief[stage - 16]);
     }
+    if (stage >= 4 && wave <= this.WORLDS.length * 10) hp = Math.round(hp * 1.05);
     return {
       tier,
       armor,
@@ -5223,6 +5224,11 @@ window.BastiCore.Game = {
     const minCy = isPortraitHandheld ? Math.min(maxCy, topSafe + (above - 65) * this.camScale) : 0;
     const centerBias = isShortLandscape ? 46 : (isPortraitHandheld ? 62 : 88);
     this.cy = Math.max(minCy, Math.min(freeH / 2 + centerBias * this.camScale, maxCy));
+
+    // Lower the keep on landscape phones before calculating input and spawn bounds.
+    if (isCoarse && this.width > this.height && this.height < 600) {
+      this.cy += Math.min(18, 36 * this.camScale);
+    }
 
     // World-space limits above the dock, shared by guards and siege engines.
     const sc = this.camScale, dockTop = this.height - measuredDock;
