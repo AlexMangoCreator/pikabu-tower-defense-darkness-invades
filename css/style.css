@@ -6793,7 +6793,8 @@ html, body {
   #screen-menu .arena-stat-card { padding: 7px 9px !important; gap: 7px !important; }
   #screen-menu .arena-stat-card .asc-ico { width: 26px !important; height: 26px !important; }
   #screen-menu .arena-stat-card .asc-val { font-size: 18px !important; }
-  #screen-menu #btn-play      { grid-column: 2 !important; grid-row: 1 !important; min-height: 46px !important; height: 46px !important; font-size: 20px !important; margin: 0 !important; }
+  #screen-menu #btn-play:not(.is-resume) { grid-column: 2 !important; grid-row: 1 !important; min-height: 46px !important; height: 46px !important; font-size: 20px !important; margin: 0 !important; }
+  #screen-menu #btn-play.is-resume { grid-column: 2 !important; grid-row: 1 !important; height: auto !important; min-height: 60px !important; padding: 7px 14px 8px !important; gap: 4px !important; margin: 0 !important; }
   #screen-menu #btn-menu-meta { grid-column: 2 !important; grid-row: 2 !important; min-height: 40px !important; height: 40px !important; font-size: 14.5px !important; }
   #screen-menu .menu-sec-row  { grid-column: 2 !important; grid-row: 3 !important; gap: 7px !important; }
   #screen-menu .menu-hall-btn, #screen-menu .menu-reset-btn { min-height: 36px !important; height: 36px !important; font-size: 12px !important; }
@@ -8567,21 +8568,22 @@ html, body {
 /* Альбомные смартфоны (max-height: 500px) — компактно без переполнения экрана */
 @media (max-height: 500px) {
   #btn-play.is-resume {
-    min-height: 56px !important;
-    padding: 6px 12px 7px !important;
-    gap: 3px !important;
+    height: auto !important;
+    min-height: 62px !important;
+    padding: 7px 14px 8px !important;
+    gap: 4px !important;
   }
   #btn-play.is-resume .play-ico {
-    width: 18px !important;
-    height: 18px !important;
-    min-width: 18px !important;
+    width: 19px !important;
+    height: 19px !important;
+    min-width: 19px !important;
   }
   #btn-play.is-resume #btn-play-txt {
-    font-size: 16.5px !important;
+    font-size: 17px !important;
   }
   #btn-play.is-resume .resume-pill {
-    font-size: 10px !important;
-    padding: 1.5px 9px !important;
+    font-size: 11px !important;
+    padding: 2px 10px !important;
   }
   #btn-meta-play.is-resume {
     min-height: 48px !important;

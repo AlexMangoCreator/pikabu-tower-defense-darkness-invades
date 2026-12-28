@@ -5181,6 +5181,9 @@ window.BastiCore.Game = {
 
     const isPortraitPhone = this.width <= 680 && this.height > this.width;
     const isShortLandscape = this.height <= 500;
+    const isCoarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const isPortraitHandheld = this.width <= 900 && this.height > this.width;
+    const isTabletLandscape = !isPortraitHandheld && !isShortLandscape && isCoarse && Math.max(this.width, this.height) <= 1366;
 
     const dockEl = document.getElementById('bottom-dock');
     const measuredDock = (dockEl && !dockEl.classList.contains('hidden') && dockEl.offsetHeight > 0)
@@ -5201,14 +5204,19 @@ window.BastiCore.Game = {
     const playH = Math.max(150, freeH - (isShortLandscape ? topSafe : topSafe * (isPortraitPhone ? 0.65 : 0.60)));
 
     this.cx = this.width / 2;
-    // Frame the entire site once, including future walls and the near bank.
-    // The pivot is below the visual centre of the castle.
-    const above = 410, below = window.BastiCore.Landscape.bankExtent;
-    const usableW = this.width - (isPortraitPhone ? 16 : 24);
-    this.camScale = Math.min(1.16, usableW / 860, playH / 751, (freeH - 10) / (above + below));
+    // Desktop stays unchanged; zoom closer on phones & tablets so Citadel, walls and mobs read clearly.
+    const isHandheld = isPortraitPhone || isShortLandscape || isPortraitHandheld || isTabletLandscape;
+    const horizSpan = isPortraitPhone ? 610 : (isPortraitHandheld ? 680 : (isShortLandscape ? 700 : (isTabletLandscape ? 760 : 860)));
+    const above = isShortLandscape ? 336 : (isTabletLandscape ? 395 : (isPortraitHandheld ? 365 : 410));
+    const below = isShortLandscape ? 250 : (isHandheld ? 280 : window.BastiCore.Landscape.bankExtent);
+    const vertNeed = above + below;
+    const usableW = this.width - (isPortraitPhone ? 14 : 24);
+    const availH = isShortLandscape ? Math.max(150, freeH - 18) : (freeH - 10);
+    this.camScale = Math.min(1.16, usableW / horizSpan, (isHandheld ? availH : playH) / vertNeed, availH / vertNeed);
     const maxCy = freeH - 5 - below * this.camScale;
-    const minCy = isPortraitPhone ? Math.min(maxCy, topSafe + 335 * this.camScale) : 0;
-    this.cy = Math.max(minCy, Math.min(freeH / 2 + 88 * this.camScale, maxCy));
+    const minCy = isPortraitHandheld ? Math.min(maxCy, topSafe + (above - 65) * this.camScale) : 0;
+    const centerBias = isShortLandscape ? 46 : (isPortraitHandheld ? 62 : 88);
+    this.cy = Math.max(minCy, Math.min(freeH / 2 + centerBias * this.camScale, maxCy));
 
     // World-space limits above the dock, shared by guards and siege engines.
     const sc = this.camScale, dockTop = this.height - measuredDock;
