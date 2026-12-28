@@ -1096,7 +1096,11 @@ window.BastiCore.Assets = {
     const world = Math.floor(((saved?.wave || 1) - 1) / 10);
     const boss = window.BastiCore.Game.getWorldBossMeta(world).sprite;
     // Later bosses are preloaded by startWave; all tower levels are available immediately.
-    const initial = this.manifest.filter(({key}) => key === boss || !/^enemyBossW\d+$/.test(key));
+    // On a fresh run, the menu and startWave already warm these before the first boss.
+    const initial = this.manifest.filter(({key}) => {
+      if (!saved && /^(bossImpacts|bossSpells|bossGreaves)$/.test(key)) return false;
+      return key === boss || !/^enemyBossW\d+$/.test(key);
+    });
     const sources = [...new Set(initial.map(i => i.src))];
     let loaded = 0;
     const advance = () => {
