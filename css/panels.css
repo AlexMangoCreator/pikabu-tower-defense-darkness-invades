@@ -1234,6 +1234,31 @@ html, body, #game-wrapper {
     0 0 28px rgba(255, 208, 72, 0.36) !important;
   overflow: clip !important;
 }
+/* Leave visible space below the artifact's 5px bottom shadow. */
+#screen-realm #realm-art:not([hidden]) + .royal-amounts {
+  margin-top: 8px;
+}
+@media (orientation: landscape) and (max-height: 350px) and (max-width: 640px) {
+  #game-wrapper #screen-realm .ra-stage { gap: 10px !important; }
+  #game-wrapper #screen-realm .ra-info { gap: 3px !important; }
+  #game-wrapper #screen-realm .ra-effect { padding: 2px 4px !important; line-height: 1.1; }
+  #game-wrapper #screen-realm .ra-perm { line-height: 1.12; }
+  #game-wrapper #screen-realm .royal-amounts span { padding-block: 2px; }
+  #game-wrapper #screen-realm .royal-amounts i { width: 22px; height: 22px; }
+}
+@media (orientation: landscape) and (max-width: 580px) {
+  #game-wrapper #screen-realm .ra-stage {
+    display: grid !important;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 4px 10px !important;
+  }
+  #game-wrapper #screen-realm .ra-info { display: contents !important; }
+  #game-wrapper #screen-realm .ra-stage .ra-pedestal { min-width: 52px !important; grid-row: 1 / 3; }
+  #game-wrapper #screen-realm .ra-stage .ra-name { font-size: 13px !important; }
+  #game-wrapper #screen-realm .ra-stage .ra-effect { font-size: 11px !important; }
+  #game-wrapper #screen-realm .ra-perm { grid-column: 1 / -1; }
+  #game-wrapper #screen-realm #realm-art .ra-ribbon { padding: 3px; line-height: 1.1; }
+}
 #game-wrapper #screen-realm #realm-art:before {
   width: 300% !important;
   background: repeating-conic-gradient(rgba(255, 214, 92, 0.20) 0 10deg, transparent 11deg 25deg) !important;
