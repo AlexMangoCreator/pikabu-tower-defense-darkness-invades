@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="ru" class="booting">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
@@ -8,13 +8,62 @@
   <meta name="description" content="Защити Цитадель от орд нежити и монстров! 25 миров, круговые укрепления, эволюция башен и боссы." />
   <meta property="og:title" content="Защита Башни: Вторжение Тьмы" />
   <meta property="og:description" content="Оборона Цитадели: 25 миров, круговые стены, эволюция башен и эпические боссы." />
+  <style>
+    /* Critical splash: paint before the external styles, SDK and sprite bundle. */
+    html.booting, html.booting body { background:#080f1e !important; margin:0; overflow:hidden; }
+    #asset-loader-bar {
+      position:fixed; inset:0; z-index:920; display:grid; place-content:center;
+      justify-items:center; gap:clamp(8px,2.4vmin,22px); isolation:isolate; overflow:hidden;
+      background:radial-gradient(ellipse at 50% 43%,#214461 0%,#101f37 40%,#070d1a 82%);
+      color:#ffdf89; text-align:center; font:900 16px Rubik,'Arial Black',system-ui,sans-serif;
+    }
+    #asset-loader-bar.is-done { display:none; }
+    #asset-loader-bar::before, #asset-loader-bar::after {
+      content:""; position:absolute; inset:auto 0 0; height:40%; z-index:-1;
+      background:#0b1528; clip-path:polygon(0 10%,9% 41%,14% 29%,23% 64%,30% 52%,44% 88%,58% 76%,72% 61%,81% 32%,86% 44%,96% 5%,100% 20%,100% 100%,0 100%);
+    }
+    #asset-loader-bar::after { background:#070e1c; height:28%; transform:scaleX(-1); }
+    .boot-seal { width:min(43vmin,260px); aspect-ratio:1; position:relative; display:grid; place-items:center;
+      background:radial-gradient(circle,#63cbce66,transparent 70%); }
+    .boot-seal svg { width:100%; height:100%; position:absolute; inset:0; }
+    .boot-seal img { position:absolute; height:77%; width:auto; filter:drop-shadow(0 5px 5px #030811ab); }
+    .boot-title {font-size:clamp(19px,4.4vmin,36px); letter-spacing:.045em; line-height:1.15;
+      text-shadow:0 3px #64341c,0 5px 2px #050a12; }
+    .boot-title small {font-size:.55em; display:block; letter-spacing:.16em; margin-top:.55em; color:#ffbd53; text-shadow:0 2px #351e14;}
+    .boot-track {width:min(68vw,56vmin,340px); height:clamp(12px,2.8vmin,18px); box-sizing:border-box;
+      border-radius:20px; border:2px solid #e4b761; background:#0a1220; padding:2px; overflow:hidden;
+      box-shadow:0 0 0 2px #060e18,0 3px #030915; }
+    #loader-fill {height:100%;border-radius:inherit;background:linear-gradient(#fff4a8,#ffca4b 52%,#de8122);}
+    .boot-track:not([aria-valuenow]) #loader-fill {width:35%;animation:boot-sweep 1.15s ease-in-out infinite alternate;}
+    @keyframes boot-sweep {to{transform:translateX(185%)}}
+    @media(prefers-reduced-motion:reduce){.boot-track:not([aria-valuenow]) #loader-fill{animation:none}}
+    .boot-label {font-size:clamp(14px,2.65vmin,20px);color:#fff3d2;letter-spacing:.06em;text-shadow:0 2px #050b18;}
+    .boot-label:lang(en) .boot-ru,.boot-label:not(:lang(en)) .boot-en {display:none}
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <div id="asset-loader-bar" role="status">
+      <div class="boot-seal" aria-hidden="true">
+        <svg viewBox="0 0 200 200" fill="none" stroke="#e9b65b">
+          <circle cx="100" cy="100" r="85" opacity=".4"/>
+          <circle cx="100" cy="100" r="80" stroke-width="2" stroke-dasharray="1 6" opacity=".75"/>
+          <path d="M100 6 194 100 100 194 6 100Z" opacity=".48"/>
+          <path fill="#ffe5a0" d="M100 2l4 10-4 10-4-10zM100 178l4 10-4 10-4-10zM2 100l10-4 10 4-10 4zM178 100l10-4 10 4-10 4z"/>
+          <g fill="#ffe6aa" stroke="none"><path id="boot-star" d="M35 37l2 7 6 2-6 2-2 7-2-7-6-2 6-2z"/>
+            <use href="#boot-star" x="130" y="106"/><use href="#boot-star" x="122" y="-17"/><use href="#boot-star" x="8" y="122"/>
+          </g>
+        </svg>
+        <img src="assets/sprites/citadel_t12.webp?v=12281210" alt="" fetchpriority="high">
+      </div>
+      <div class="boot-title"><span data-i18n="title_main">ЗАЩИТА БАШНИ</span><small data-i18n="title_sub">ВТОРЖЕНИЕ ТЬМЫ</small></div>
+      <div class="boot-track" role="progressbar" aria-labelledby="boot-caption"><div id="loader-fill"></div></div>
+      <div class="boot-label" id="boot-caption"><span class="boot-ru">Загрузка…</span><span class="boot-en">Loading…</span></div>
+    </div>
   <link rel="stylesheet" href="css/fonts.css?v=107" />
   <link rel="stylesheet" href="css/style.css?v=12281550" />
   <link rel="stylesheet" href="css/panels.css?v=12282007" />
   <link rel="stylesheet" href="css/treasure.css?v=155" />
-</head>
-<body>
-  <div id="game-wrapper">
     <canvas id="game-canvas"></canvas>
 
     <!-- Верхняя игровая панель HUD -->
@@ -289,7 +338,7 @@
     </div>
 
     <!-- Главное меню -->
-    <div id="screen-menu" class="overlay menu-backdrop">
+    <div id="screen-menu" inert class="overlay menu-backdrop">
       <div class="game-frame menu-frame">
         <div class="frame-header">
           <button id="btn-lang" class="mini-pill-btn">
@@ -359,9 +408,6 @@
           </button>
         </div>
         <!-- V1.7_MENU_ROW_END -->
-        <div id="asset-loader-bar" class="loader-strip">
-          <div class="loader-track"><div id="loader-fill" class="loader-fill"></div></div>
-        </div>
         <div class="ver-stamp">v9.1 • 25</div>
       </div>
     </div>
@@ -801,7 +847,7 @@
   <script src="js/allies.js?v=12272245"></script>
   <script src="js/world_map.js?v=12281120"></script>
   <script src="js/daily.js?v=12271630"></script>
-  <script src="js/game.js?v=12282005"></script>
+  <script src="js/game.js?v=12282008"></script>
   <script src="js/panels.js?v=12271129"></script>
 </body>
 </html>

@@ -4895,22 +4895,27 @@ window.BastiCore.Game = {
     this.syncSoundButtons();
     this.checkLeagueRewards(true);
     this.refreshMenuStats();
-    this._dailyChestPending = true;
-    this.syncRotateHint();
-    window.BastiCore.Audio.playMusic('menu');
-
     const fillEl = document.getElementById('loader-fill');
     const barEl = document.getElementById('asset-loader-bar');
     window.BastiCore.Assets.loadAll(pct => {
-      if (fillEl) fillEl.style.width = Math.round(pct * 100) + '%';
+      const percent = Math.floor(pct * 100);
+      fillEl.parentElement.setAttribute('aria-valuenow', percent);
+      fillEl.style.width = percent + '%';
     }).catch(err => {
       console.warn('Asset load partial fallback', err);
     }).then(() => {
       /* V174_PIKABU_RELEASE_AUDIT_BOOT */
-      if (barEl) barEl.classList.add('is-done');
       this.syncTurretPositions(1);
       this.initRingWallsForRun();
+      // Match the main loop's fallback if a sprite is still unavailable.
+      try { this.render(); } catch (err) { console.warn('Initial scene render', err); }
+      document.documentElement.classList.remove('booting');
+      barEl.classList.add('is-done');
+      document.getElementById('screen-menu').inert = false;
+      this._dailyChestPending = true;
+      this.syncRotateHint();
       window.BastiCore.SDK.gameStart();
+      window.BastiCore.Audio.playMusic('menu');
       this.lastTime = performance.now();
       requestAnimationFrame(t => this.loop(t));
       setTimeout(() => {
