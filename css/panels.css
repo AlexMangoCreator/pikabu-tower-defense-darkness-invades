@@ -3465,6 +3465,21 @@ html, body, #game-wrapper {
   font-weight: 1000;
   text-shadow: 0 2px 0 #141820;
 }
+.wm-journey .wm-act-art { transition: none; }
+#world-map-body.wm-loading { position: relative; }
+#game-wrapper #world-map-body.wm-loading { overflow: hidden !important; }
+.wm-loading #world-map-stage { visibility: hidden; }
+#world-map-body.wm-loading::before {
+  content: attr(data-loading);
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse, #214461, #080f1e);
+  color: #ffdf89;
+  font: 900 clamp(15px, 3vmin, 24px) var(--font-game);
+  text-shadow: 0 2px #141820;
+}
 .wm-pawn {
   position: absolute;
   z-index: 15;

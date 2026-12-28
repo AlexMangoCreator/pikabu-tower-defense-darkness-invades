@@ -48,6 +48,61 @@ window.BastiCore.WorldMap = (() => {
   let _dragBound = false;
   let trip = null;
   const _artReady = {};
+  const actSrc = num => `assets/map/map_act_${num}.webp?v=125`;
+  const kingSrc = 'assets/icons/map_king.webp?v=3';
+  const warm = new Map();
+
+  // Retain only the current route, not every decoded chapter on mobile.
+  function prepareJourney(target) {
+    const from = target === 1 ? TOTAL_WORLDS : target - 1;
+    const urls = new Set([kingSrc, actSrc(NODE_POS[from - 1].ch + 1), actSrc(NODE_POS[target - 1].ch + 1)]);
+    for (const url of warm.keys()) if (!urls.has(url)) warm.delete(url);
+    for (const url of urls) {
+      if (warm.has(url)) continue;
+      const image = new Image();
+      image.fetchPriority = 'low';
+      image.decoding = 'async';
+      image.onerror = () => { if (warm.get(url) === image) warm.delete(url); };
+      warm.set(url, image);
+      image.src = url;
+    }
+  }
+
+  async function readyImage(img) {
+    img.loading = 'eager';
+    img.fetchPriority = 'high';
+    if (img.decode) {
+      try { await img.decode(); } catch { return false; }
+    } else if (!img.complete) {
+      await new Promise(resolve => {
+        img.addEventListener('load', resolve, {once:true});
+        img.addEventListener('error', resolve, {once:true});
+      });
+    }
+    return img.naturalWidth > 0;
+  }
+
+  async function prepareRoute(stage, body, a, b, king) {
+    const view = body.clientHeight * MAP_H / stage.offsetHeight;
+    const tops = [a,b].map(pos => Math.max(0, Math.min(MAP_H - view, pos.y - view * .55)));
+    const images = [king];
+    const band = MAP_H / ACTS.length;
+    for (const img of stage.querySelectorAll('img.wm-act-art')) {
+      const top = (ACTS.length - Number(img.dataset.actNum)) * band;
+      if (tops.some(y => top <= y + view + 4 && top + band >= y - 4)) images.push(img);
+    }
+    for (const pos of [a,b]) {
+      const img = stage.querySelector(`[data-wm-world="${pos.wNum}"] img[data-fallback]`);
+      if (img) images.push(img);
+    }
+    let timer;
+    try {
+      return await Promise.race([
+        Promise.all(images.map(readyImage)).then(results => results.every(Boolean)),
+        new Promise(resolve => { timer = setTimeout(() => resolve(false), 4500); })
+      ]);
+    } finally { clearTimeout(timer); }
+  }
 
   const esc = s => String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 
@@ -119,7 +174,7 @@ window.BastiCore.WorldMap = (() => {
           </defs>
           <rect width="800" height="720" fill="url(#wmActG_${prefix}_${act.num})"/>
         </svg>
-        <img class="wm-act-art${_artReady[act.num] ? ' is-loaded' : ''}" data-act-num="${act.num}" src="assets/map/map_act_${act.num}.webp?v=125" alt="" draggable="false" loading="${act.num <= 2 ? 'eager' : 'lazy'}"/>
+        <img class="wm-act-art${_artReady[act.num] ? ' is-loaded' : ''}" data-act-num="${act.num}" src="${actSrc(act.num)}" alt="" draggable="false" loading="${act.num <= 2 ? 'eager' : 'lazy'}"/>
       </div>`).join('');
   }
 
@@ -642,7 +697,7 @@ window.BastiCore.WorldMap = (() => {
   }
 
   // The trip is a view of the current run. It never writes checkpoint progress.
-  function journey(target, tier, onContinue) {
+  async function journey(target, tier, onContinue) {
     if (trip) return;
     const B = window.BastiCore;
     const overlay = document.getElementById('screen-world-map');
@@ -657,6 +712,9 @@ window.BastiCore.WorldMap = (() => {
     const run = trip = {target};
     _viewDiff = tier;
     _selectedWorld = target;
+    body.classList.add('wm-loading');
+    body.setAttribute('aria-busy', 'true');
+    body.dataset.loading = en ? 'Loading map…' : 'Загрузка карты…';
     overlay.classList.add('wm-journey');
     overlay.classList.remove('hidden');
     const heading = document.createElement('div');
@@ -678,7 +736,7 @@ window.BastiCore.WorldMap = (() => {
     const pawn = document.createElement('div');
     pawn.className = 'wm-pawn';
     pawn.setAttribute('aria-hidden', 'true');
-    pawn.innerHTML = `<img src="assets/icons/map_king.webp?v=3" width="156" height="230" alt="" draggable="false">`;
+    pawn.innerHTML = `<img src="${kingSrc}" width="156" height="230" alt="" draggable="false">`;
     stage.append(pawn);
     const place = (p, lift, side = 0) => {
       pawn.style.left = p.x / MAP_W * 100 + '%';
@@ -696,7 +754,7 @@ window.BastiCore.WorldMap = (() => {
       alive.style.cssText = computeRevealStyle(target, false).maskStyle;
       dest.classList.remove('wm-waiting');
       place(b, 0, offset());
-      if (reduced) pawn.remove();
+      if (reduced || !ready) pawn.remove();
       else {
         dest.classList.add('wm-arrived');
         pawn.classList.add('wm-fade');
@@ -717,7 +775,12 @@ window.BastiCore.WorldMap = (() => {
       B.Audio.playClick();
       onContinue();
     };
-    if (reduced) {
+    body.scrollTop = 0;
+    const ready = await prepareRoute(stage, body, a, b, king);
+    if (trip !== run) return;
+    body.classList.remove('wm-loading');
+    body.removeAttribute('aria-busy');
+    if (reduced || !ready) {
       scrollToWorld(target);
       finish();
       return;
@@ -838,5 +901,5 @@ window.BastiCore.WorldMap = (() => {
     }
   }
 
-  return { CHECKPOINTS, NODE_POS, ACTS, open, close, render, scrollToWorld, journey };
+  return { CHECKPOINTS, NODE_POS, ACTS, open, close, render, scrollToWorld, prepareJourney, journey };
 })();

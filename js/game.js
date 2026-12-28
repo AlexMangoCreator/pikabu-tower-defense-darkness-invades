@@ -1265,6 +1265,7 @@ window.BastiCore.Game = {
       hp = Math.round(hp * relief[stage - 16]);
     }
     if (stage >= 4 && wave <= this.WORLDS.length * 10) hp = Math.round(hp * 1.05);
+    if (stage >= 4 && stage <= 8) hp = Math.round(hp * 1.20);
     return {
       tier,
       armor,
@@ -7031,6 +7032,7 @@ window.BastiCore.Game = {
     this.lastWorldStep = worldStep;
     this.difficultyTier = newDiff;
 
+    if (worldChanged || isResume) window.BastiCore.WorldMap.prepareJourney(nextPortIdx);
     if (worldChanged) {
       this._syncCitadelTier();
       const w = this.WORLDS[newWorld];
