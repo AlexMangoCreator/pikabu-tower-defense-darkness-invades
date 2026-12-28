@@ -5252,7 +5252,10 @@ window.BastiCore.Game = {
     if (toastStack) toastStack.style.bottom = bottomOffset;
     this._lastFitW = 0;
     const _dg = document.getElementById('dock-grid');
-    if (_dg && _dg.children.length) this._fitDockNames(_dg);
+    if (_dg && _dg.children.length) {
+      if (this.player && _dg.dataset.compact !== String(this.width <= 820)) this.renderDock();
+      this._fitDockNames(_dg);
+    }
   },
 
   // === V4.5_LANDSCAPE_GUARD_START ===
@@ -7449,6 +7452,26 @@ window.BastiCore.Game = {
     if (this.state === 'playing') this.renderDock();
   },
 
+  // Short UI copy only for narrow cards. Keep full labels on the purchase buttons.
+  _dockShort: {
+    dmg: ['Калибр','Урон пушки','Caliber','Cannon damage'],
+    rate: ['Темп огня','Выстрелы в сек.','Fire rate','Shots per sec.'],
+    crit: ['Крит','Шанс крита','Crit','Crit chance'],
+    multi: ['Залп','Залп и крит','Volley','Shots and crit'],
+    hp: ['Крепость','HP и броня','Fort','HP and armor'],
+    regen: ['Ремонт','Лечение в сек.','Repair','HP per second'],
+    shield: ['Щит','Щит на волну','Shield','Per wave'],
+    thorns: ['Шипы','Ответный урон','Thorns','Return damage'],
+    ballista: ['Баллиста','Быстрые болты','Ballista','Rapid bolts'],
+    frost: ['Крио','Урон и холод','Frost','Hits and slows'],
+    tesla: ['Тесла','Цепная молния','Tesla','Chain lightning'],
+    mortar: ['Мортира','Урон по зоне','Mortar','Area damage'],
+    allyFootman: ['Щитовик','Держит двоих','Guard','Blocks two'],
+    allyArcher: ['Стрелок','Бьёт гаргулий','Archer','Hits gargoyles'],
+    allyCavalry: ['Всадник','Бьёт осадных','Rider','Targets siege'],
+    allyPaladin: ['Паладин','Лечит и бьёт','Paladin','Heals and hits']
+  },
+
   _fitDockNames(grid) {
     if (!grid) return;
     const names = grid.querySelectorAll('.upg-name');
@@ -7476,13 +7499,16 @@ window.BastiCore.Game = {
     const I = k => window.BastiCore.Icons.html(k);
 
     const affordMask=items.reduce((mask,item,i)=>mask|(this.runGold>=item.cost?1<<i:0),0);
-    const signature=[this.activeTab,window.BastiCore.I18N.lang,affordMask,this.pendingTurretBuild?.type,
+    const compact = this.width <= 820;
+    const shortIndex = window.BastiCore.I18N.lang === 'en' ? 2 : 0;
+    const signature=[compact,this.activeTab,window.BastiCore.I18N.lang,affordMask,this.pendingTurretBuild?.type,
       ...items.map(it=>[it.lvl,it.cost,it.next,it.tierText,it.isHire?'H':'U',it.disabled,this.activeTab!=='defense'?it.val:''].join('/'))].join('|');
     const now=performance.now();
     if(grid.children.length===items.length&&this._dockSignature===signature &&
        (this.activeTab!=='defense'||now-this._lastDockRefresh<250))return;
     this._lastDockRefresh=now;
     this._dockSignature=signature;
+    grid.dataset.compact=String(compact);
     const builtCount = this.turrets.filter(t => t.type).length;
     document.getElementById('turret-slots-badge').textContent = builtCount + '/4';
 
@@ -7540,14 +7566,29 @@ window.BastiCore.Game = {
       if (lvlEl) lvlEl.textContent = item.lvl > 0 ? item.lvl : '+';
 
       const nameEl = card.querySelector('.upg-name');
-      if (nameEl) nameEl.textContent = item.name;
+      const short = compact && this._dockShort[item.id];
+      if (nameEl) {
+        nameEl.textContent = short ? short[shortIndex] : item.name;
+        nameEl.title = item.name;
+      }
 
       const tierEl = card.querySelector('.upg-tier-tag');
-      if (tierEl) tierEl.textContent = item.tierText;
+      if (tierEl) {
+        let tier = item.tierText;
+        if (compact && item.isTurret && !item.lvl) tier = T('lvl_short') + ' 0';
+        if (compact && (item.isTurret || item.id === 'dmg')) tier = tier.split(' • ')[0];
+        if (compact && this.activeTab === 'guard') {
+          const [count, rank] = tier.split(' · ');
+          const n = [1,2,3,4,5,6].find(i => T('guard_rank_' + i) === rank);
+          if (n) tier = count + ' · ' + (shortIndex ? 'R' : 'Р') + n;
+        }
+        tierEl.textContent = tier;
+        tierEl.title = item.tierText;
+      }
 
       const descEl = card.querySelector('.upg-desc');
       if (descEl) {
-        descEl.textContent = item.desc || '';
+        descEl.textContent = short && !item.hasFallen ? short[shortIndex+1] : item.desc || '';
         descEl.title = item.desc || '';
       }
 
@@ -7556,7 +7597,10 @@ window.BastiCore.Game = {
 
       const statNext = card.querySelector('.stat-next');
       if (statNext) {
-        statNext.textContent = item.next || '';
+        const next = item.next || '';
+        statNext.textContent = compact && this.activeTab === 'guard'
+          ? next.replace(' ' + T('guard_unit'), '') : next;
+        statNext.title = next;
         statNext.style.display = item.next ? '' : 'none';
       }
 
