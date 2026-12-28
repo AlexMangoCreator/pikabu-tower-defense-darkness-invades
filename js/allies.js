@@ -61,7 +61,7 @@ window.BastiCore.Allies = (() => {
             if (!deadUnit) return false;
             spawn(g, deadUnit);
             badge(g);
-            B.Audio.playUpgrade();
+            B.Audio.playUpgrade(true);
             return true;
           }
         };
@@ -91,8 +91,8 @@ window.BastiCore.Allies = (() => {
             g.hideTutorialHand();
           }
           sync(g);
-          if (next.rank > s.rank) B.Audio.playTierUp();
-          else B.Audio.playUpgrade();
+          if (next.rank > s.rank) B.Audio.playTierUp(true);
+          else B.Audio.playUpgrade(true);
           B.SDK.save();
         }
       };

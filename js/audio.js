@@ -938,25 +938,29 @@ window.BastiCore.Audio = {
   playTurretBuild() {
     if (!this._ready()) return;
     const now = this.ctx.currentTime;
-    this._vibe(now, 0.14, 122, 46, 0.16, 20, 0.22);
-    this._brownNoise(now, 0.08, 360, 95, 0.08);
-    this._tone(now + 0.055, 0.09, 780, 1180, 0.055, 'triangle', 1500);
+    this._vibe(now, 0.14, 122, 46, 0.23, 20, 0.22);
+    this._brownNoise(now, 0.08, 360, 95, 0.13);
+    this._tone(now, 0.12, 510, 270, 0.135, 'triangle', 1300);
+    this._tone(now + 0.055, 0.09, 780, 1180, 0.10, 'triangle', 1500);
   },
 
   playWallAidReady() {
     if (!this._ready()) return;
     const now = this.ctx.currentTime;
-    this._tone(now, 0.11, 330, 330, 0.058, 'triangle', 1150);
-    this._tone(now + 0.09, 0.18, 440, 440, 0.068, 'triangle', 1300);
+    this._tone(now, 0.11, 330, 330, 0.092, 'triangle', 1150);
+    this._tone(now + 0.09, 0.18, 440, 440, 0.105, 'triangle', 1300);
   },
 
   playWallAidBuild() {
     if (!this._ready()) return;
     const now = this.ctx.currentTime;
-    this._vibe(now, 0.12, 128, 46, 0.17, 22, 0.24);
-    this._brownNoise(now, 0.08, 380, 95, 0.085);
-    this._vibe(now + 0.10, 0.14, 114, 40, 0.19, 20, 0.26);
-    [293.66, 392.0, 587.33].forEach((freq, idx) => this._tone(now + 0.16 + idx * 0.04, 0.28, freq, freq, 0.068, 'triangle', 1350));
+    this._vibe(now, 0.12, 128, 46, 0.235, 22, 0.24);
+    this._brownNoise(now, 0.08, 380, 95, 0.13);
+    // Give each hammer strike a midrange attack for small phone speakers.
+    this._tone(now, 0.095, 520, 265, 0.13, 'triangle', 1350);
+    this._tone(now + 0.10, 0.11, 460, 235, 0.14, 'triangle', 1250);
+    this._vibe(now + 0.10, 0.14, 114, 40, 0.26, 20, 0.26);
+    [293.66, 392.0, 587.33].forEach((freq, idx) => this._tone(now + 0.16 + idx * 0.04, 0.28, freq, freq, 0.13, 'triangle', 1350));
   },
 
   playPageTurn() {
@@ -977,16 +981,16 @@ window.BastiCore.Audio = {
     this._tone(t + 0.074, 0.26, 327, 330, 0.039, 'sine', 690, 0.019);
   },
 
-  playUpgrade() {
+  playUpgrade(purchase = false) {
     if (!this._ready()) return;
     const now = this.ctx.currentTime;
-    [220, 329.63, 440].forEach((freq, idx) => this._tone(now + idx * 0.032, 0.18, freq, freq, 0.075, 'triangle', 1150));
+    [220, 329.63, 440].forEach((freq, idx) => this._tone(now + idx * 0.032, 0.18, freq, freq, purchase ? 0.16 : 0.075, 'triangle', 1150));
   },
 
-  playTierUp() {
+  playTierUp(purchase = false) {
     if (!this._ready()) return;
     const now = this.ctx.currentTime;
-    [196, 293.66, 392, 587.33].forEach((freq, idx) => this._tone(now + idx * 0.045, 0.34, freq, freq, 0.065, 'triangle', 1100));
+    [196, 293.66, 392, 587.33].forEach((freq, idx) => this._tone(now + idx * 0.045, 0.34, freq, freq, purchase ? 0.145 : 0.065, 'triangle', 1100));
   },
 
   playChestReward() {
@@ -1015,9 +1019,15 @@ window.BastiCore.Audio = {
     this.playExplosion(true);
   },
 
+  _skillConfirm(now) {
+    this._tone(now, 0.13, 330, 330, 0.103, 'triangle', 1100);
+    this._tone(now + 0.045, 0.16, 440, 440, 0.097, 'triangle', 1250);
+  },
+
   playSkillFrost() {
     if (!this._ready()) return;
     const now = this.ctx.currentTime;
+    this._skillConfirm(now);
     this._brownNoise(now, 0.34, 820, 190, 0.075);
     [980, 840, 1180, 680].forEach((freq, idx) => this._tone(now + idx * 0.045, 0.20, freq, freq * 0.78, 0.048, 'sine', 1550));
   },
@@ -1025,6 +1035,7 @@ window.BastiCore.Audio = {
   playSkillOverdrive() {
     if (!this._ready()) return;
     const now = this.ctx.currentTime;
+    this._skillConfirm(now);
     this._vibe(now, 0.34, 155, 340, 0.11, 24, 0.28);
     this._tone(now + 0.03, 0.30, 290, 680, 0.062, 'triangle', 1250);
   },

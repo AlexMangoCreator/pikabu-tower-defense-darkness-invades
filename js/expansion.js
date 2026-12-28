@@ -231,7 +231,7 @@
     if((d.crystals||0)<cost){g.showShortfall('crystals',cost-d.crystals);return;}
     const prev=g.buffs||bonuses();
     d.crystals-=cost;d.artifacts[id]=rank+1;
-    B.SDK.save();B.SDK._flushCloud();B.Audio.playTierUp();applyArtifactDelta(g,prev);g.checkAchievements(false);
+    B.SDK.save();B.SDK._flushCloud();B.Audio.playTierUp(true);applyArtifactDelta(g,prev);g.checkAchievements(false);
     if(g.isInActiveRun())g.updateHUD();
     rerenderKeepScroll(true);
     g.markTutAction('metaArtBought',id);
@@ -251,7 +251,7 @@
      const prev=g.buffs||bonuses(), cur=d.artifacts?.[id]||0;
      if(cur>0&&cur<MAX_ART_LEVEL){
       d.artifacts[id]=cur+1;d.artAdUsed=d.artAdUsed||{};d.artAdUsed[id]=true;
-      B.SDK.save();B.SDK._flushCloud();B.Audio.playTierUp();applyArtifactDelta(g,prev);g.checkAchievements(false);
+      B.SDK.save();B.SDK._flushCloud();B.Audio.playTierUp(true);applyArtifactDelta(g,prev);g.checkAchievements(false);
       if(g.isInActiveRun())g.updateHUD();
       rerenderKeepScroll(true);
       g.markTutAction('metaArtBought',id);

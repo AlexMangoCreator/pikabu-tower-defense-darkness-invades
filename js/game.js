@@ -780,7 +780,7 @@ window.BastiCore.Game = {
       }
       window.BastiCore.SDK.save();
       window.BastiCore.SDK._flushCloud();
-      window.BastiCore.Audio.playTierUp();
+      window.BastiCore.Audio.playTierUp(true);
       this.buffs = window.BastiCore.V7.bonuses();
       this.initRingWallsForRun();
       this.checkAchievements(false);
@@ -1133,7 +1133,7 @@ window.BastiCore.Game = {
         }
         window.BastiCore.SDK.save();
         window.BastiCore.SDK._flushCloud?.();
-        window.BastiCore.Audio.playTierUp();
+        window.BastiCore.Audio.playTierUp(true);
         this.buffs = window.BastiCore.V7.bonuses();
         this.initRingWallsForRun();
         this.checkAchievements(false);
@@ -7178,10 +7178,10 @@ window.BastiCore.Game = {
     this.waveFx(x, y, 10, isEvolution ? 95 : 58, color, isEvolution ? 0.5 : 0.3, isEvolution ? 0.5 : 0.3);
     if (silentSfx) return;
     if (isEvolution) {
-      window.BastiCore.Audio.playTierUp();
+      window.BastiCore.Audio.playTierUp(true);
       this.addFloatText(x, y - 55, window.BastiCore.I18N.t('tier_up'), '#ffdb58', true);
     } else {
-      window.BastiCore.Audio.playUpgrade();
+      window.BastiCore.Audio.playUpgrade(true);
     }
   },
 
