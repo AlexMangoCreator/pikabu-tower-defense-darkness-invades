@@ -917,6 +917,15 @@ html, body, #game-wrapper {
   flex-shrink: 0 !important;
 }
 
+/* Each offered card is already a button. Keep the active badges in the deck. */
+@media (any-pointer: coarse), (pointer: coarse) {
+  #game-wrapper #screen-cards [data-pick] .pick-cta { display: none !important; }
+}
+@media (any-pointer: coarse) and (max-width: 680px) and (orientation: portrait) {
+  #game-wrapper #screen-cards [data-pick] .pick-frame-in { grid-template-rows: auto auto 1fr !important; }
+  #game-wrapper #screen-cards [data-pick] .pick-art-box { grid-row: 1 / 4 !important; }
+}
+
 #game-wrapper #screen-cards.view-deck .pick {
   cursor: default !important;
   min-height: 256px !important;
@@ -3067,7 +3076,6 @@ html, body, #game-wrapper {
 }
 #game-wrapper #screen-intro .royal-card,
 #game-wrapper #screen-realm .royal-card,
-#game-wrapper #screen-gameover .game-frame.gameover-frame,
 #game-wrapper #screen-pause .game-frame.small-frame,
 #game-wrapper #screen-revive .game-frame.revive-frame {
   max-height: calc(100dvh - 16px) !important;
@@ -4400,7 +4408,11 @@ html, body, #game-wrapper {
     padding: 1.5px 6px 1.5px 4px !important;
   }
 }
-@media (max-height: 520px) and (min-width: 540px) {
+@media (max-height: 520px) and (orientation: landscape) {
+  /* Let Panels.fit scale the complete two-column dialog, including the bottom row. */
+  #game-wrapper #screen-gameover .game-frame.gameover-frame {
+    min-width: 540px !important;
+  }
   #game-wrapper #screen-gameover #btn-go-checkpoint:not(.hidden) {
     grid-column: 1 / -1 !important;
     grid-row: 5 !important;
@@ -5521,8 +5533,9 @@ html, body, #game-wrapper {
 
 
 /* === V167_SKILL_RESCUE_NUDGE_START === */
-#game-wrapper #tut-hand.is-soft-nudge {
-  opacity: 0.88 !important;
+#game-wrapper #tut-hand {
+  animation: none;
+  opacity: 1;
 }
 #game-wrapper #tut-hand.is-soft-nudge .tut-hand-ripple {
   border-color: #8ae2ff !important;
@@ -6328,9 +6341,6 @@ html, body, #game-wrapper {
   #screen-world-map .wm-node .wm-medal { width: 49px; height: 49px; }
   #screen-world-map .wm-node .wm-label { padding-block: 1px; }
   #screen-gameover .gameover-frame .go-bottom-actions.has-map > button { font-size: 13px !important; }
-}
-@media (max-height: 520px) {
-  #game-wrapper:has(#screen-gameover:not(.hidden)) #tut-hand .tut-hand-bob { opacity: .6; }
 }
 
 /* === V175_FINAL_PIKABU_FIX_START === */

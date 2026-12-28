@@ -6639,7 +6639,7 @@ html, body {
 }
 
 /* 6. АЛЬБОМНЫЕ 2-КОЛОНОЧНЫЕ МОДАЛКИ (Game Over, Второй шанс, Главное меню) при max-height: 520px */
-@media (max-height: 520px) and (min-width: 540px) {
+@media (max-height: 520px) and (orientation: landscape) {
   /* ЭКРАН ПОРАЖЕНИЯ: сундук, ×2 реклама, статы, Усиления и В БОЙ видны ЦЕЛИКОМ сразу! */
   #screen-gameover .game-frame.gameover-frame {
     width: min(670px, 95vw) !important;
@@ -6748,6 +6748,9 @@ html, body {
     padding: 0 10px !important;
   }
 
+}
+
+@media (max-height: 520px) and (min-width: 540px) {
   /* ОКНО ВТОРОГО ШАНСА в 2 колонки */
   #screen-revive .game-frame.revive-frame {
     width: min(560px, 94vw) !important;
