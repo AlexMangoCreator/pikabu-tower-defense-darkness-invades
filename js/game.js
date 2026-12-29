@@ -6303,8 +6303,6 @@ window.BastiCore.Game = {
 
     const bMenuReset = document.getElementById('btn-menu-reset');
     if (bMenuReset) bMenuReset.addEventListener('click', act(() => this.openResetConfirm('screen-menu')));
-    const bRecReset = document.getElementById('btn-records-reset');
-    if (bRecReset) bRecReset.addEventListener('click', act(() => this.openResetConfirm('screen-records')));
     const bResetCancel = document.getElementById('btn-reset-cancel');
     if (bResetCancel) bResetCancel.addEventListener('click', act(() => this.closeResetConfirm()));
     const bResetConfirm = document.getElementById('btn-reset-confirm');

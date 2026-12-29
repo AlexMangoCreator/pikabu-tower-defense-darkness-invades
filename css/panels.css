@@ -66,6 +66,8 @@ html, body, #game-wrapper {
 }
 #game-wrapper .overlay .rec-tabs {grid-template-columns:repeat(4,minmax(0,1fr))!important}
 #game-wrapper .overlay :is(.rec-foot,.meta-foot) {flex-flow:row nowrap!important; gap:8px!important}
+#game-wrapper #screen-records .rec-foot {justify-content:center!important}
+#game-wrapper #screen-records #btn-records-close {flex:0 1 clamp(160px,50%,320px)!important}
 #game-wrapper .overlay :is(.rec-foot,.meta-foot)>button {
   width:auto!important; min-width:0!important; flex:1 1 0!important;
   min-height:42px!important; height:auto!important; padding:6px 10px!important;
