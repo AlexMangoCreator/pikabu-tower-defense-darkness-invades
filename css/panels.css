@@ -966,8 +966,8 @@ html, body, #game-wrapper {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  #game-wrapper #screen-cards:not(.view-deck) #card-picks .pick:not(:disabled):hover,
-  #game-wrapper #screen-cards:not(.view-deck) #card-picks .pick:not(:disabled):focus-visible {
+  #game-wrapper #screen-cards:not(.view-deck) #card-picks .pick:not(:disabled):not(.is-picked):hover,
+  #game-wrapper #screen-cards:not(.view-deck) #card-picks .pick:not(:disabled):not(.is-picked):focus-visible {
     transform: translate3d(0, -3px, 0) !important;
     filter: brightness(1.07) !important;
     z-index: 3 !important;
@@ -981,19 +981,24 @@ html, body, #game-wrapper {
   }
 }
 
-#game-wrapper #screen-cards:not(.view-deck) #card-picks .pick:not(:disabled):active {
+#game-wrapper #screen-cards:not(.view-deck) #card-picks .pick:not(:disabled):not(.is-picked):active {
   transform: translate3d(0, 2px, 0) scale(0.985) !important;
 }
 
+/* Keep the selected frame inside the scrollable card grid. */
+@keyframes card-confirm {
+  0%, 100% { transform: none; }
+  35% { transform: scale(.973); }
+  72% { transform: translateY(-2px) scale(.995); }
+}
 #game-wrapper #screen-cards #card-picks .pick.is-picked {
-  animation: none !important;
-  transform: translate3d(0, -12px, 0) scale(1.06) !important;
+  animation: card-confirm 0.2s ease-in-out both !important;
+  transition: filter 0.12s ease !important;
   filter: brightness(1.18) !important;
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.8),
-    0 0 0 4px #ffe46b,
-    0 0 34px rgba(255, 224, 92, 0.88),
-    0 10px 0 #141820 !important;
+    0 0 0 2px #ffe46b,
+    0 4px 0 #141820 !important;
   z-index: 5 !important;
 }
 
@@ -4769,6 +4774,10 @@ html, body, #game-wrapper {
   #game-wrapper #screen-cards .pick-desc {font-size:11px !important;padding:2px !important}
   #game-wrapper #screen-cards .pick-art-box {min-height:84px !important}
   #game-wrapper #screen-cards #card-reroll:not([hidden]) {min-height:34px !important;font-size:13px !important;padding:3px 12px !important}
+}
+@media (max-height:320px) and (orientation:landscape) {
+  #game-wrapper #screen-cards:not(.view-deck) > .choice-box {padding-block:1px 2px !important;gap:3px !important}
+  #game-wrapper #screen-cards #card-picks [data-pick] .pick-frame-in {gap:2px !important}
 }
 @media(max-height:340px) and (orientation:landscape) {
   #game-wrapper #screen-cards .pick-art-box {height:42px !important}
