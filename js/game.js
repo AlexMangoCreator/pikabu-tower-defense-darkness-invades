@@ -21,6 +21,21 @@ window.BastiCore.Game = {
     return this.turrets ? this.turrets.filter(t => t && !!t.type).length : 0;
   },
 
+  // Simulation seconds, independent of render rate and the speed toggle.
+  bossPaceFactor(stage) {
+    if (stage > 25) return 1;
+    return stage <= 10 ? 2 : stage === 11 ? 1.6 : stage === 12 ? 1.45 : 1.30;
+  },
+
+  // The walk to the keep does not get longer, so scale sustained siege damage
+  // by the time left after approach, rather than slowing attack animations.
+  bossSiegeFactor(stage) {
+    const factor = this.bossPaceFactor(stage);
+    const exposure = stage <= 6 ? 1.6 : stage <= 10 ? 1.6 + (stage - 6) * .28 : 1.2;
+    const lateRelief = stage <= 25 ? Math.max(0, stage - 16) * .016 : 0;
+    return (1 - lateRelief) / (1 + (factor - 1) * exposure);
+  },
+
   isEarlyBossDrama(e) {
     if (!e || e.type !== 'boss') return false;
     const stage = Math.floor((Math.max(1, this.wave || 1) - 1) / 10) + 1;
@@ -3032,6 +3047,7 @@ window.BastiCore.Game = {
         effRaw += ring.maxHp * 0.045;
       }
     }
+    if (attacker?.type === 'boss') effRaw *= this.bossSiegeFactor(Math.ceil(this.wave / 10));
     const dmg = Math.max(1, effRaw * (1 - (ring.armor || 0)));
     ring.hp -= dmg;
     ring.hitFlash = 0.09;
@@ -5196,6 +5212,7 @@ window.BastiCore.Game = {
   resize() {
     if (this._skTipActiveId) this.hideSkillTooltip();
     this._lightCanvas = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+    this._touchCanvas = !!window.matchMedia?.('(pointer: coarse)').matches;
     this.dpr = this._canvasRatio();
     this.width = window.innerWidth;
     this.height = window.innerHeight;
@@ -7060,7 +7077,21 @@ window.BastiCore.Game = {
     const tier = this.player.citadelTier || 1;
     const nextBoss = this.getWorldBossMeta(newWorld + 1);
     const keys = [boss.sprite, nextBoss.sprite, 'bossImpacts', 'bossSpells', 'bossGreaves', 'citadelT' + tier, 'citadelT' + (tier + 1)];
-    art.prepare(keys);
+    const ready = art.prepare(keys);
+    // Assemble the moving layers before the boss arrives. Spawn still handles
+    // resumed games, late downloads and browsers that defer idle callbacks.
+    if (this.nextCampaignWave(num) % 10 === 0 || (isResume && num % 10 === 0)) {
+      ready.then(() => {
+        const warm = () => {
+          if (this.worldIdx !== newWorld || document.hidden) return;
+          const tint = this.getEnemyTintId({type:'boss'});
+          const source = tint ? art.getTintedCanvas(boss.sprite, tint) : art.sprites[boss.sprite]?.canvas;
+          if (source) window.BastiCore.BossMotion.prepare(source, boss.attackStyle);
+        };
+        if (window.requestIdleCallback) window.requestIdleCallback(warm, {timeout: 1200});
+        else setTimeout(warm, 120);
+      });
+    }
     const nextPortIdx = ((newWorld + 1) % this.WORLDS.length) + 1;
     const _pImg = new Image(); _pImg.decoding = 'async'; _pImg.src = 'assets/icons/boss_portrait_w' + nextPortIdx + '.webp?v=134';
     const newDiff = Math.floor(worldStep / this.WORLDS.length) + 1;
@@ -9485,7 +9516,9 @@ window.BastiCore.Game = {
     const _turretCnt = this.getBuiltTurretCount();
     const _stageNow = Math.floor((Math.max(1, this.wave || 1) - 1) / 10) + 1;
     if (boss && _stageNow <= 25) {
-      const seconds = 15 + Math.min(_stageNow - 1, 6) * .5 + Math.max(0, _stageNow - 7) * .25;
+      const base = 15 + Math.min(_stageNow - 1, 6) * .5 + Math.max(0, _stageNow - 7) * .25;
+      const seconds = base * this.bossPaceFactor(_stageNow);
+      if (_stageNow > 10) finalDmg = Math.max(1, Math.round(finalDmg * .92));
       const elapsed = e._bossAge || 0;
       if (elapsed < seconds) {
         const floorHp = Math.ceil(e.maxHp * .97 * (1 - elapsed / seconds));
@@ -9701,7 +9734,7 @@ window.BastiCore.Game = {
       // First hit: at most 8% in world 1, 14% in world 11, 18% in world 25.
       const opening = .08 + Math.min(10, stageNow - 1) * .006 + Math.max(0, stageNow - 11) * .04 / 14;
       const pressure = Math.min(.04, (attacker.keepHits - 1) * .008);
-      dmg = Math.min(dmg, Math.floor(p.maxHp * (opening + pressure)));
+      dmg = Math.min(dmg, Math.floor(p.maxHp * (opening + pressure))) * this.bossSiegeFactor(stageNow);
     }
     dmg = Math.max(1, Math.round(dmg));
     p.woundTimer = Math.max(p.woundTimer || 0, isBossHit ? 2.6 : 1.6);
@@ -12547,7 +12580,10 @@ window.BastiCore.Game = {
 
   _canvasRatio() {
     const native = Math.min(window.devicePixelRatio || 1, 2);
-    if (!this._lightCanvas && !this._dense) return native;
+    if (!this._lightCanvas && !this._dense && !this._slowBossFrames) return native;
+    if (this._slowBossFrames && !this._dense) {
+      return Math.min(native, 1.35, Math.max(1, Math.sqrt(620000 / (window.innerWidth * window.innerHeight))));
+    }
     const pixels = this._dense ? 510000 : 850000;
     const floor = this._dense ? .65 : 1;
     return Math.min(native, this._lightCanvas ? 1.5 : 2,
@@ -12630,6 +12666,8 @@ window.BastiCore.Game = {
       bosses.length = 0;
       for (const e of this.enemies) if (e.type === 'boss') bosses.push(e);
       for (const fx of this.bossGroundFx) {
+        // Only omit decorative copies. Keep every contact effect and simulation event.
+        if (fx.field && this._touchCanvas && fx.mobileOmit) continue;
         if (fx.field && !fx.depthSort) {
           window.BastiCore.BossMotion.effect(ctx, fx);
           continue;
@@ -12988,6 +13026,17 @@ window.BastiCore.Game = {
     const raw = (now - (this.lastTime || now)) / 1000;
     const dt = Number.isFinite(raw) ? Math.max(0, Math.min(0.05, raw)) : 0;
     this.lastTime = now;
+    // Keep the DOM sharp. Reduce canvas work only after sustained slow frames,
+    // then hold the setting until this wave ends to avoid repeated reallocations.
+    if (this._touchCanvas && this.state === 'playing' && this.wave % 10 === 0) {
+      if (!this._slowBossFrames && raw > 0 && raw < .15) {
+        this._slowSamples = Math.max(0, (this._slowSamples || 0) + (raw > .028 ? 1 : -2));
+        if (this._slowSamples >= 15) this._slowBossFrames = true;
+      }
+    } else if (this.wave % 10 !== 0 || this.state === 'menu') {
+      this._slowSamples = 0;
+      this._slowBossFrames = false;
+    }
     try {
       this.update(dt);
       this.render();

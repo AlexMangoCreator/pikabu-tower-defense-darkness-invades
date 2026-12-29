@@ -1607,6 +1607,21 @@ window.BastiCore.BossMotion = (() => {
   }
 
   // Articulated 3-spire eruption with staggered spring pop & subtle upward bounce!
+  // The atlas and both silhouettes are static. Clip each once, not for
+  // every animated shard on every frame of a ground attack.
+  const spikeLayers = new WeakMap();
+  function spikeLayer(art, path, sx, sy) {
+    let layer = spikeLayers.get(path);
+    if (!layer) {
+      layer = document.createElement('canvas');
+      layer.width = layer.height = 250;
+      const ctx = layer.getContext('2d');
+      ctx.clip(path);
+      ctx.drawImage(art, sx, sy, 250, 250, 0, 0, 250, 250);
+      spikeLayers.set(path, layer);
+    }
+    return layer;
+  }
   const eruptionBuffer = surface(240);
   function eruption(ctx, fx, t, hopY){
     const c = eruptionBuffer;
@@ -1620,8 +1635,9 @@ window.BastiCore.BossMotion = (() => {
 
     function part(path, x, y, ang, sc, ox, oy){
       c.save(); c.translate(x, y); c.rotate(ang);
-      c.scale(sc, sc); c.translate(-ox, -oy); c.clip(path);
-      c.drawImage(art, sx, sy, 250, 250, 0, 0, 250, 250); c.restore();
+      c.scale(sc, sc);
+      c.drawImage(spikeLayer(art, path, sx, sy), -ox, -oy);
+      c.restore();
     }
 
     const fall = amp ? ease((t - .72) / .28) : 0;
@@ -1799,6 +1815,8 @@ window.BastiCore.BossMotion = (() => {
 
       const fx = game._spawnBossGroundFx(style, chosen.x, chosen.y, Math.random() < .5 ? -1 : 1, delay + duration);
       fx.field = true;
+      // Preserve the shuffled positions and random sequence on all devices.
+      fx.mobileOmit = placed.length >= (game._lightCanvas || game._slowBossFrames ? 5 : 8);
       fx.depthSort = !!meta.depth;
       fx.delay = delay;
       fx.telegraph = reduce.matches ? 0 : (.14 + Math.random() * .10);
