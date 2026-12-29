@@ -1020,10 +1020,24 @@ window.BastiCore.Audio = {
   playSkillMeteor() {
     if (!this._ready()) return;
     const now = this.ctx.currentTime;
-    this._tone(now, 0.21, 390, 105, 0.20, 'triangle', 980, 0.005);
-    this._noise(now, 0.36, 1380, 310, 0.46, 'bandpass', 0.8);
-    this._brownNoise(now, 0.34, 480, 95, 0.15);
-    this.playExplosion(true);
+    // A broad initial blast and a longer rolling tail, without a pitched chirp.
+    this._noise(now, 0.24, 1550, 390, 0.36, 'bandpass', 0.75);
+    this._vibe(now, 0.56, 106, 32, 0.315, 0, 0);
+    this._brownNoise(now, 0.54, 830, 95, 0.34);
+    this._noise(now + 0.032, 0.52, 670, 160, 0.25, 'lowpass', 0.7);
+  },
+
+  playBarrelExplosion() {
+    if (!this._ready()) return;
+    const now = this.ctx.currentTime;
+    // Simultaneous chain detonations share one burst.
+    if (this._barrelCtx === this.ctx && now - this._barrelAt < 0.045) return;
+    this._barrelCtx = this.ctx;
+    this._barrelAt = now;
+    this._noise(now, 0.18, 1840, 480, 0.55, 'bandpass', 0.8);
+    this._vibe(now, 0.37, 145, 39, 0.36, 0, 0);
+    this._brownNoise(now, 0.38, 1120, 125, 0.42);
+    this._noise(now + 0.018, 0.30, 940, 230, 0.38, 'lowpass', 0.75);
   },
 
   _skillConfirm(now) {

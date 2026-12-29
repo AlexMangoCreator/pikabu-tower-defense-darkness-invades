@@ -514,7 +514,8 @@
  function explode(g,i){
   const [a]=g.barrels.splice(i,1),mult=1+.35*level(g,'barrels'),gm=guildMult();
   const br=barrelRadius(g), dmg=6*g.player.damage*mult*gm, ratio=.18*mult*Math.min(1.5,gm);
-  B.Audio.playExplosion(true);g.triggerShake(5.2,.26);
+  if(B.Audio.playBarrelExplosion)B.Audio.playBarrelExplosion();else B.Audio.playExplosion(true);
+  g.triggerShake(5.2,.26);
   g.waveFx(a.x,a.y-18,10,br*1.12,'#f97316',.44,.44);
   g.waveFx(a.x,a.y-18,6,br*.78,'#ffe47a',.30,.30);
   g.waveFx(a.x,a.y-18,4,br*.42,'#ffffff',.18,.18);
