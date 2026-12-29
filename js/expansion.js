@@ -377,7 +377,7 @@
  function show(g,view=false){
   if(!view&&(!g.offer||!g.offer.ids?.length))return;
   const root=el('screen-cards'),l=lang();
-  g.state='cards';g._cardPicking=false;g._cardUnlockAt=view?0:(performance.now()+380);
+  g.state='cards';g._cardPicking=false;
   g.hideTutorialHand();g.pointer.active=false;B.SDK.gameplayStop();
   root.classList.remove('hidden');root.classList.toggle('view-deck',view);
   el('card-title').textContent=view?t('Карты забега','Run cards'):t('Выберите одну карту','Choose one card');
@@ -408,6 +408,15 @@
   });
   reroll.innerHTML='<span class="ad-play-badge">'+tr('ad_badge_txt')+'</span><span>'+t('Сменить за рекламу','Reroll cards')+'</span>';
   el('deck-close').hidden=!view;el('deck-close').textContent=tr('meta_close');
+  // Let the player read a fresh offer before a tap can pick or reroll it.
+  clearTimeout(g._cardUnlockTimer);
+  const delay=view?0:2000;
+  g._cardUnlockAt=performance.now()+delay;
+  root.classList.toggle('reading-cards',!view);
+  if(!view){
+   root.style.setProperty('--reading-time',delay+'ms');
+   g._cardUnlockTimer=setTimeout(()=>root.classList.remove('reading-cards'),delay);
+  }
   root.querySelector('button:not(:disabled):not([hidden])')?.focus({preventScroll:true});
   if(!view){g.saveActiveRun();B.SDK.save();}
  }
@@ -422,6 +431,25 @@
   el('deck-btn').onclick=()=>{if(g.state==='playing'){B.Audio.playClick();show(g,true);}};
   el('deck-close').onclick=()=>{B.Audio.playClick();close(g);};
   root.addEventListener('pointerdown',ev=>{if(ev.target===root&&root.classList.contains('view-deck')&&g.state==='cards'){B.Audio.playClick();close(g);}});
+  // Touch browsers can retarget a delayed click after the lock expires.
+  // Only accept a pointer click that began on this same, unlocked button.
+  let pressed=null;
+  const action=ev=>ev.target.closest('[data-pick],#card-reroll');
+  root.addEventListener('pointerdown',ev=>{
+   pressed=ev.isPrimary&&!g._adBusy&&performance.now()>=g._cardUnlockAt?action(ev):null;
+  },true);
+  root.addEventListener('pointercancel',()=>{pressed=null;},true);
+  root.addEventListener('click',ev=>{
+   const btn=action(ev);
+   if(btn&&ev.detail>0&&btn!==pressed){
+    ev.preventDefault();
+    ev.stopImmediatePropagation();
+   }
+   pressed=null;
+  },true);
+  root.addEventListener('keydown',ev=>{
+   if((ev.key===' '||ev.key==='Enter')&&(ev.repeat||performance.now()<g._cardUnlockAt))ev.preventDefault();
+  });
   el('card-picks').onclick=ev=>{
    const btn=ev.target.closest('[data-pick]'), id=btn?.dataset.pick;
    if(g._adBusy||g._cardPicking||!id||!g.offer?.ids.includes(id)||performance.now()<(g._cardUnlockAt||0))return;
@@ -435,7 +463,7 @@
   };
   el('card-reroll').onclick=async()=>{
    const offer=g.offer, btn=el('card-reroll');
-   if(!offer||offer.rerolled||g._adBusy||g._cardPicking||!B.SDK.canShowRewarded())return;
+   if(!offer||offer.rerolled||g._adBusy||g._cardPicking||performance.now()<g._cardUnlockAt||!B.SDK.canShowRewarded())return;
    const improved=betterOffer(g,offer.ids);
    if(!improved){btn.hidden=true;return;}
    g._adBusy=true;btn.disabled=true;

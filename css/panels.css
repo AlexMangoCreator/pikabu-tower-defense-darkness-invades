@@ -400,6 +400,21 @@ html, body, #game-wrapper {
 
 /* Модалка карт #screen-cards */
 #screen-cards{z-index:480!important;background:radial-gradient(ellipse,#16374ac9,#08121af5);padding:10px!important}
+/* A press begun during the reading interval targets the container, never a button. */
+#game-wrapper #screen-cards.reading-cards :is([data-pick],#card-reroll),
+#game-wrapper #screen-cards.reading-cards :is([data-pick],#card-reroll) * {
+  pointer-events:none !important;
+}
+#screen-cards.reading-cards #card-title {position:relative}
+#screen-cards.reading-cards #card-title::after {
+  content:"";position:absolute;left:0;right:0;bottom:-3px;height:2px;
+  background:#ffe397;border-radius:2px;transform-origin:left;
+  animation:card-reading-time var(--reading-time) linear forwards;
+}
+@keyframes card-reading-time {from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce) {
+  #screen-cards.reading-cards #card-title::after {animation:none}
+}
 .choice-box{display:flex;flex-direction:column;align-items:center;gap:clamp(6px,1.6vh,14px);width:min(920px,98%);max-height:96%;color:white;text-align:center}
 .choice-box h2{color:#ffe397;font-size:clamp(19px,3vw,32px);line-height:1.15;margin:0;text-shadow:0 3px #432913}
 .card-sub{margin:-4px 0 0;font-size:clamp(11.5px,1.35vw,14.5px);font-weight:800;color:#cfe4f5;text-shadow:0 1.5px 0 #0e141a;max-width:680px}
