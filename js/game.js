@@ -9480,21 +9480,18 @@ window.BastiCore.Game = {
     if (!pierce && e.armor > 0) {
       finalDmg = Math.max(1, Math.round(dmg * (1 - e.armor)));
     }
-    // Opening bosses share one damage allowance across all attacks per tick.
+    // Limit only burst damage. Slower builds bank unused damage so isolated
+    // critical hits and upgrades retain their value below the pace limit.
     const _turretCnt = this.getBuiltTurretCount();
     const _stageNow = Math.floor((Math.max(1, this.wave || 1) - 1) / 10) + 1;
-    if (boss && this.isEarlyBossDrama(e) && this.player) {
-      const available = Math.floor(e._openingBudget || 0);
-      if (available < 1) return false;
-      if (_turretCnt < 4) {
-        const penalty = _turretCnt <= 1 ? 0.36 : (_turretCnt === 2 ? 0.48 : 0.58);
-        finalDmg = Math.max(1, Math.round(finalDmg * penalty));
-      } else if (e._bossEngaged) {
-        // Preserve the full-defense assist during the duel.
-        finalDmg = Math.max(finalDmg, available);
+    if (boss && _stageNow <= 25) {
+      const seconds = 15 + Math.min(_stageNow - 1, 6) * .5 + Math.max(0, _stageNow - 7) * .25;
+      const elapsed = e._bossAge || 0;
+      if (elapsed < seconds) {
+        const floorHp = Math.ceil(e.maxHp * .97 * (1 - elapsed / seconds));
+        finalDmg = Math.min(finalDmg, e.hp - floorHp);
+        if (finalDmg <= 0) return false;
       }
-      finalDmg = Math.min(finalDmg, available);
-      e._openingBudget -= finalDmg;
     } else if (!boss && e.type !== 'spec_goblin' && this.player) {
       const _d2 = e.x * e.x + e.y * e.y;
       // B) С 4-го мира мобы на самом краю экрана слегка крепче, чтобы успевать подойти в бой
@@ -9670,14 +9667,15 @@ window.BastiCore.Game = {
     const hasAnyTurret = builtCount >= 1;
     const bossAlive = isBossHit || (this.enemies && this.enemies.some(o => o && o.type === 'boss' && o.hp > 0));
 
-    if (isBossHit && stageNow >= 17 && stageNow <= 25) {
-      // Breaking the walls must not pre-charge the first blow to the keep.
-      // Scale by wave, not player HP. Sustained attacks still build pressure.
+    if (isBossHit && stageNow <= 25) {
+      // Only direct attacks on the keep build pressure. Walls have their own ramp.
       const hits = attacker.keepHits || 0;
       attacker.keepHits = hits + 1;
-      attacker.siegeHits = (attacker.siegeHits || 0) + 1;
-      const scale = 1310 + 5 * (this.wave - 161);
-      dmg = dmg / (1 + dmg / scale) * (1 + Math.min(.60, hits * .11));
+      if (stageNow >= 17) {
+        const scale = 1310 + 5 * (this.wave - 161);
+        dmg = dmg / (1 + dmg / scale);
+      }
+      dmg *= 1 + Math.min(.60, hits * .09);
     } else if (attacker) {
       attacker.siegeHits = (attacker.siegeHits || 0) + 1;
       const rampM = isBossHit
@@ -9688,13 +9686,7 @@ window.BastiCore.Game = {
 
     if (earlyDrama) {
       attacker._bossEngaged = true;
-      if (hasAll4Turrets) {
-        // 4/4 башни: равномерные честные удары босса (~12% maxHp), пока 4 башни сносят его быстрее!
-        dmg = Math.min(Math.max(dmg, Math.round(p.maxHp * 0.115)), Math.max(1, Math.round(p.maxHp * 0.130)));
-      } else {
-        // < 4 башен: босс беспощадно сносит неполную оборону до 0 HP!
-        dmg = Math.max(dmg, Math.round(p.maxHp * 0.19));
-      }
+      dmg *= .80;
     } else if (isBossHit && stageNow >= 4) {
       // С 4-го мира пробивной урон боссов, усиливающийся после 7-го и 10-го мира (до 6.8% на Мире 25)
       const crushPct = Math.min(0.068, 0.015 + (stageNow - 4) * 0.0018 + Math.max(0, stageNow - 9) * 0.0012);
@@ -9705,10 +9697,16 @@ window.BastiCore.Game = {
       dmg += p.maxHp * gnawPct;
     }
 
+    if (isBossHit && stageNow <= 25) {
+      // First hit: at most 8% in world 1, 14% in world 11, 18% in world 25.
+      const opening = .08 + Math.min(10, stageNow - 1) * .006 + Math.max(0, stageNow - 11) * .04 / 14;
+      const pressure = Math.min(.04, (attacker.keepHits - 1) * .008);
+      dmg = Math.min(dmg, Math.floor(p.maxHp * (opening + pressure)));
+    }
     dmg = Math.max(1, Math.round(dmg));
     p.woundTimer = Math.max(p.woundTimer || 0, isBossHit ? 2.6 : 1.6);
     if (p.shield > 0) {
-      const shMul = earlyDrama ? 2.2 : (isBossHit ? 1.35 : 1.0);
+      const shMul = isBossHit ? 1.35 : 1.0;
       const shieldEffDmg = Math.round(dmg * shMul);
       const abs = Math.min(p.shield, shieldEffDmg);
       p.shield -= abs;
@@ -9722,8 +9720,7 @@ window.BastiCore.Game = {
     }
     if (dmg > 0) {
       if (earlyDrama && hasAll4Turrets) {
-        // При всех 4 башнях босс умирает естественно на ~45–75% ХП Цитадели; аварийная страховка только на самом дне (8%)
-        const safeFloor = Math.max(1, Math.ceil(p.maxHp * 0.08));
+        const safeFloor = Math.min(p.hp, Math.max(1, Math.ceil(p.maxHp * 0.08)));
         p.hp = Math.max(safeFloor, p.hp - dmg);
       } else if (!isBossHit && !bossAlive && hasAnyTurret) {
         // На обычных волнах (без босса) мобы не добивают до 0 при купленных пушках
@@ -11584,13 +11581,10 @@ window.BastiCore.Game = {
         }
         if (e.throwCd > 0) e.throwCd -= dt;
         if (e.weaponCatchT > 0) e.weaponCatchT = Math.max(0, e.weaponCatchT - dt);
-        if (this.isEarlyBossDrama(e) && this.player) {
-          e._dramaTime = (e._dramaTime || 0) + dt;
-          if (e.atkState !== 'idle' || (e.siegeHits || 0) > 0 || Math.hypot(e.x, e.y) <= 190 || e._dramaTime >= 10.5) {
-            e._bossEngaged = true;
-          }
-          const rate = e._bossEngaged ? 0.10 : 0.085;
-          e._openingBudget = Math.min(e.maxHp * 0.06, (e._openingBudget || 0) + e.maxHp * rate * dt);
+        e._bossAge = (e._bossAge || 0) + dt;
+        if (this.isEarlyBossDrama(e) && !e._bossEngaged &&
+            (e.atkState !== 'idle' || e.siegeHits > 0 || Math.hypot(e.x, e.y) <= 190 || e._bossAge >= 10.5)) {
+          e._bossEngaged = true;
         }
       } else {
         e.wobble += dt * hopSpeed;
