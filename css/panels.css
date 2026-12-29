@@ -3091,6 +3091,9 @@ html, body, #game-wrapper {
   #screen-revive .revive-wave-chip { padding: 2px 10px !important; }
   #screen-revive #btn-revive-ad { min-height: 44px !important; font-size: 14px !important; }
 }
+#game-wrapper #screen-pause.after-revive .game-frame > :not(#btn-resume):not(.frame-banner-ribbon) {
+  display: none !important;
+}
 #game-wrapper #screen-intro .royal-card,
 #game-wrapper #screen-realm .royal-card,
 #game-wrapper #screen-pause .game-frame.small-frame,

@@ -8148,7 +8148,7 @@ window.BastiCore.Game = {
   },
   // === V2.4_AUDIO_MODAL_END ===
 
-  togglePause(forceState) {
+  togglePause(forceState, afterRevive = false) {
     if (this.state !== 'playing' && this.state !== 'paused') return;
     const shouldPause = typeof forceState === 'boolean' ? forceState : (this.state === 'playing');
     if (shouldPause) {
@@ -8159,11 +8159,15 @@ window.BastiCore.Game = {
       window.BastiCore.Audio.setMusicDucked(true);
       window.BastiCore.SDK.gameplayStop();
       this.syncSoundButtons();
-      document.getElementById('screen-pause').classList.remove('hidden');
+      const pause = document.getElementById('screen-pause');
+      if (afterRevive) pause.classList.add('after-revive');
+      pause.classList.remove('hidden');
     } else {
       this.state = 'playing';
       window.BastiCore.Audio.setMusicDucked(false);
-      document.getElementById('screen-pause').classList.add('hidden');
+      const pause = document.getElementById('screen-pause');
+      pause.classList.add('hidden');
+      pause.classList.remove('after-revive');
       this.lastTime = performance.now();
       window.BastiCore.SDK.gameplayStart();
     }
@@ -8248,7 +8252,7 @@ window.BastiCore.Game = {
     const modal = document.getElementById('screen-revive');
     if (modal) modal.classList.add('hidden');
 
-    p.hp = Math.ceil(p.maxHp / 2);
+    p.hp = p.maxHp;
     p.displayHp = p.hp;
     p.shield = Math.ceil(p.maxShield / 2);
     p.hitFlash = 0;
@@ -8256,14 +8260,12 @@ window.BastiCore.Game = {
     p.invulnTimer = this.REVIVE_SECONDS;
     p.citadelPop = 1.0;
 
-    // Restore destroyed rings too. A free palisade belongs only to this run.
-    if (!this.ringWalls.length) {
-      const wall = this._makeRingSpecObj('wallWood');
-      wall.hp = 0;
-      this.ringWalls.push(wall);
-    }
+    // Outer to inner. Keep existing upgrades and grant missing rings only for this run.
+    this.ringWalls = ['wallWood', 'wallStone', 'wallIron'].map(id =>
+      this.ringWalls.find(r => r.id === id) || this._makeRingSpecObj(id)
+    );
     for (const r of this.ringWalls) {
-      r.hp = Math.max(r.hp, Math.ceil(r.maxHp / 2));
+      r.hp = r.maxHp;
       r.hitFlash = 0;
       r.shake = 0;
       r.burnGlow = 0;
@@ -8306,17 +8308,14 @@ window.BastiCore.Game = {
     this.addFloatText(0, -240, T('revive_fx'), '#ffe46b', true);
     this.triggerShake(10, 0.32);
     window.BastiCore.Audio.playTierUp();
-    window.BastiCore.Audio.setMusicDucked(false);
 
     this.state = 'playing';
-    this.lastTime = performance.now();
     this.updateHUD();
     this.renderDock();
     delete window.BastiCore.SDK.data.pendingReviveCrystals;
-    this.saveActiveRun();
+    // Save immediately, but start the protection timer only on explicit resume.
+    this.togglePause(true, true);
     window.BastiCore.SDK._flushCloud();
-    if (document.hidden || !document.hasFocus()) this.togglePause(true);
-    else window.BastiCore.SDK.gameplayStart();
   },
 
   _refreshDoubleAdBtn() {

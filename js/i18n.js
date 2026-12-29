@@ -420,9 +420,9 @@ best_reset_note: 'Сброс прогресса обнуляет и бестиа
 
       // === V3.7_I18N_RU_START ===
       revive_title: 'ВТОРОЙ ШАНС!',
-      revive_perk_hp: '50% здоровья цитадели и щита',
+      revive_perk_hp: '100% здоровья цитадели и 50% щита',
       revive_perk_blast: 'Ударная волна сметёт ближних врагов',
-      revive_perk_walls: '50% прочности стен и 3 сек. защиты',
+      revive_perk_walls: '3 стены с полной прочностью и 3 сек. защиты',
       revive_ad_btn: 'ПРОДОЛЖИТЬ ЗА РЕКЛАМУ',
       revive_skip_btn: 'ЗАВЕРШИТЬ БОЙ',
       revive_fx: 'ВТОРОЙ ШАНС!',
@@ -1076,9 +1076,9 @@ best_reset_note: 'Resetting progress also clears the bestiary',
 
       // === V3.7_I18N_EN_START ===
       revive_title: 'SECOND CHANCE!',
-      revive_perk_hp: '50% Citadel HP and 50% Shield',
+      revive_perk_hp: '100% Citadel HP and 50% Shield',
       revive_perk_blast: 'Shockwave clears nearby enemies',
-      revive_perk_walls: '50% Wall HP and 3s of protection',
+      revive_perk_walls: '3 full-health walls and 3s of protection',
       revive_ad_btn: 'CONTINUE (WATCH AD)',
       revive_skip_btn: 'END RUN',
       revive_fx: 'SECOND CHANCE!',
