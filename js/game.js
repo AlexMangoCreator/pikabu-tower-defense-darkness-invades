@@ -4887,6 +4887,14 @@ window.BastiCore.Game = {
 
     window.BastiCore.Icons.hydrate(document);
     window.BastiCore.SDK.init();
+    // An interrupted second-chance offer ends the run. Loot was already
+    // counted in lifetime stats. Transfer only the unbanked balance once.
+    const profile = window.BastiCore.SDK.data;
+    if (Number.isSafeInteger(profile.pendingReviveCrystals) && profile.pendingReviveCrystals > 0) {
+      profile.crystals += profile.pendingReviveCrystals;
+      delete profile.pendingReviveCrystals;
+      window.BastiCore.SDK.save();
+    }
     window.BastiCore.V7.bind(this);
     for(const m of window.BastiCore.RelicData.specials)this.REALM_MOBS[m.id]=m;
     this.difficultyTier = 1;
@@ -5777,6 +5785,58 @@ window.BastiCore.Game = {
     window.BastiCore.SDK.save();
   },
 
+  // Keep the save compact even at the desktop enemy cap. No live object
+  // references, attack targets, projectiles or render caches cross sessions.
+  _waveFields: ['waveEnemiesLeft','waveGroupsLeft','groupSize','groupsSent','waveTotal',
+    'waveSlain','spawnTimer','spawnSpecialTime','stormTime','barrelTime','overdriveTimer'],
+  _enemyFields: ['type','sprite','x','y','radius','hitOffsetY','speed','hp','maxHp',
+    'damage','gold','crystal','armor','range','isElite','weight','companion','flying',
+    'spawnAnim','wobble','attackCd','slowTimer','freezeTimer','burnTimer','burnDps',
+    'siegeHits','keepHits','bossTier','enraged','escortSpawned','_bossAge','_bossEngaged',
+    'throwCd','lastBossMove','duration','elapsed','siegeX','siegeY','siegeDist','wheelAngle'],
+
+  _saveWave() {
+    if (!['playing','paused','cards'].includes(this.state) || this.pendingDraft ||
+        this.lastWorldStep !== Math.floor((this.wave - 1) / 10)) return null;
+    const battle = { v: 1, wave: this.wave, queue: [...(this.specialQueue || [])],
+      enemies: this.enemies.filter(e => e.hp > 0).map(e => this._enemyFields.map(k => e[k])),
+      gold: 0, crystal: 0 };
+    for (const key of this._waveFields) battle[key] = this[key];
+    for (const item of this.pickups) battle[item.kind] += item.val;
+    return battle;
+  },
+
+  _validWave(b, wave) {
+    return b?.v === 1 && b.wave === wave && Array.isArray(b.enemies) && b.enemies.length <= 240 &&
+      this._waveFields.every(k => Number.isFinite(b[k])) &&
+      (!b.waveEnemiesLeft || b.waveGroupsLeft > 0) &&
+      Array.isArray(b.queue) && b.queue.every(id => this.REALM_MOBS[id]) &&
+      b.enemies.every(row => Array.isArray(row) && row.length === this._enemyFields.length &&
+        (this.REALM_MOBS[row[0]] || ['boss','brute','necro','raider','skeleton'].includes(row[0])) &&
+        row.slice(2,12).every(Number.isFinite) && row[7] > 0 && row[7] <= row[8]);
+  },
+
+  _restoreWave(b) {
+    for (const key of this._waveFields) this[key] = b[key];
+    this.specialQueue = b.queue.slice();
+    this._bossGuide = null;
+    this.enemies = b.enemies.map(row => {
+      const e = { atkState:'idle', atkT:0, atkCombo:0, hitFlash:0, hitStop:0 };
+      this._enemyFields.forEach((key,i) => { if (row[i] != null) e[key] = row[i]; });
+      if (this.REALM_MOBS[e.type]) e.mob = this.REALM_MOBS[e.type];
+      if (e.type === 'boss') {
+        e.bossMeta = this.getWorldBossMeta(this.worldIdx);
+        e.bossNameKey = e.bossMeta.nameKey;
+        e.bossMove = 'weapon';
+        e._bossGuideShown = true;
+        e.walkBlend = 0;
+      }
+      return e;
+    });
+    // Loot in flight was not yet included in the wallet or lifetime stats.
+    for (const kind of ['gold','crystal']) if (b[kind] > 0) this.creditLoot(kind,b[kind]);
+  },
+
   saveActiveRun() {
     const sdk = window.BastiCore.SDK && window.BastiCore.SDK.data;
     if (!sdk || !this.player || !this.upgrades) return;
@@ -5794,6 +5854,7 @@ window.BastiCore.Game = {
     const p = this.player;
     sdk.activeRun = {
       ver: 1,
+      battle: this._saveWave(),
       pendingFinale: sdk.activeRun?.wave === this.wave && !!sdk.activeRun.pendingFinale,
       // The artifact is already in inventory. Only the realm payout is pending.
       realmPrize: awaitingPrize ? {
@@ -6164,7 +6225,8 @@ window.BastiCore.Game = {
       }));
       return;
     }
-    this.startWave(targetWave, true);
+    const battle = this._validWave(saved.battle, targetWave) ? saved.battle : null;
+    this.startWave(targetWave, true, battle);
     this.setActiveTab(this.activeTab || 'attack');
     this.updateHUD();
     this.updateSkillsUI();
@@ -7067,7 +7129,7 @@ window.BastiCore.Game = {
     window.BastiCore.SDK.gameplayStart();
   },
 
-  startWave(num, isResume) {
+  startWave(num, isResume, battle = null) {
     this.wave = num;
     const worldStep = Math.floor((num - 1) / 10);
     const newWorld = worldStep % this.WORLDS.length;
@@ -7148,14 +7210,14 @@ window.BastiCore.Game = {
     this.waveSlain = 0;
     this.spawnTimer = newDiff >= 2 ? 0.20 : 0.35;
 
-    if (this.player.maxShield > 0 && !(isResume && this._reviveUsedThisRun)) this.player.shield = this.player.maxShield;
+    if (!battle && this.player.maxShield > 0 && !(isResume && this._reviveUsedThisRun)) this.player.shield = this.player.maxShield;
 
-    if (num % 10 === 0) {
+    if (num % 10 === 0 && (!battle || battle.enemies.some(row => row[0] === 'boss'))) {
       const bm = this.getWorldBossMeta(this.worldIdx);
       this.bannerText = window.BastiCore.I18N.t('boss_incoming');
       this.bannerSub = window.BastiCore.I18N.t(bm.nameKey) + (newDiff >= 2 ? ' ×' + newDiff : '');
       this.bannerTimer = 2.4;
-      this.spawnEnemy('boss', false);
+      if (!battle) this.spawnEnemy('boss', false);
       window.BastiCore.Audio.playMusic('boss');
 
     } else if (num > 1 && !worldChanged) {
@@ -7210,6 +7272,7 @@ window.BastiCore.Game = {
     this._runPrevRank = this.getLeagueStatus().rank;
 
     this.specialSent=false;window.BastiCore.V7.start(this,isResume);
+    if (battle) this._restoreWave(battle);
     if (window.BastiCore.SDK?.pkb && (num === 1 || num % 5 === 0 || !window.BastiCore.SDK._pkbRewardedCanShow)) window.BastiCore.SDK.refreshAdAvailability?.();
     this.checkLeagueRewards(!!isResume);
     this.checkAchievements(false);
@@ -8115,7 +8178,13 @@ window.BastiCore.Game = {
 
   openReviveOffer() {
     if (this.state !== 'playing' || this._reviveUsedThisRun) return;
+    this.collectPendingLoot();
     this.state = 'revive';
+    const sdk = window.BastiCore.SDK;
+    sdk.data.activeRun = null;
+    sdk.data.pendingReviveCrystals = this.runCrystals;
+    sdk.save();
+    sdk._flushCloud();
     this.hideTutorialHand();
     this.cancelPlacement();
     this.clearFocusTarget(false);
@@ -8243,6 +8312,7 @@ window.BastiCore.Game = {
     this.lastTime = performance.now();
     this.updateHUD();
     this.renderDock();
+    delete window.BastiCore.SDK.data.pendingReviveCrystals;
     this.saveActiveRun();
     window.BastiCore.SDK._flushCloud();
     if (document.hidden || !document.hasFocus()) this.togglePause(true);
@@ -8331,7 +8401,7 @@ window.BastiCore.Game = {
     if (this.state !== 'playing' && this.state !== 'revive') return;
     if (this.player.hp > 0 || this.player.invulnTimer > 0 || (this.state === 'revive' && this._adBusy)) return;
     this._declinedRevive = this.state === 'revive';
-    this.clearSavedRun();
+    window.BastiCore.SDK.data.activeRun = null;
     this.collectPendingLoot();
     this.state = 'gameover';
     this.hideTutorialHand();
@@ -8348,6 +8418,7 @@ window.BastiCore.Game = {
     const totalEarned = this.runCrystals + attemptReward + goldBonus;
 
     const sdk = window.BastiCore.SDK.data;
+    delete sdk.pendingReviveCrystals;
     sdk.crystals = (sdk.crystals || 0) + totalEarned;
     sdk.stats = sdk.stats || {};
     sdk.stats.totalRuns = (sdk.stats.totalRuns || 0) + 1;
@@ -9786,7 +9857,6 @@ window.BastiCore.Game = {
         p.hp = 0;
         this._lastDefeatByBossIncomplete = !!(bossAlive && builtCount < 4);
         this._lastDefeatTurretCount = builtCount;
-        this.clearSavedRun();
         this.updateHUD();
         if (!this._reviveUsedThisRun && window.BastiCore.SDK.canShowRewarded && window.BastiCore.SDK.canShowRewarded()) {
           this.openReviveOffer();
