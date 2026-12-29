@@ -898,32 +898,6 @@ window.BastiCore.Assets = {
     }
   },
 
-  // Only the boss currently on screen needs a halo. Bake it once at 2x.
-  bossHalo(sp) {
-    if (this._haloSource === sp.canvas) return this._halo;
-    const c = document.createElement('canvas');
-    const size = sp.w * 2, pad = 32;
-    c.width = c.height = size + 2 * pad;
-    const ctx = c.getContext('2d');
-    const draw = (x, y) => ctx.drawImage(sp.canvas, pad + x, pad + y, size, size);
-    ctx.shadowColor = '#ff992a';
-    ctx.shadowBlur = 17;
-    draw(0, 0);
-    ctx.shadowBlur = 0;
-    ctx.shadowColor = 'transparent';
-    for (let i = 0; i < 12; i++) {
-      const a = i * Math.PI / 6;
-      draw(5 * Math.cos(a), 5 * Math.sin(a));
-    }
-    ctx.globalCompositeOperation = 'source-in';
-    ctx.fillStyle = '#ffdb78';
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.globalCompositeOperation = 'destination-out';
-    draw(0, 0);
-    this._haloSource = sp.canvas;
-    this._halo = c;
-    return c;
-  },
 
   // Keep one white flash mask for the active late-game citadel, including resumed runs.
   citadelHitMask(sp) {

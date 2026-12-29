@@ -1105,21 +1105,6 @@ window.BastiCore.BossMotion = (() => {
   }
 
   /* V171_BOSS_HIT_FX */
-  function drawBossHitRim(c, e){
-    if (!e || !(e.hitFlash > 0)) return;
-    const sp = window.BastiCore.Assets?.sprites?.[e.sprite];
-    if (!sp || !sp.canvas) return;
-    const halo = sp.halo || window.BastiCore.Assets.bossHalo(sp);
-    if (!halo) return;
-    const dur = window.BastiCore.Game?.BOSS_HIT_DURATION || 0.14;
-    const impact = clamp(e.hitFlash / dur);
-    const pad = Math.max(0, (halo.width - sp.w * 2) * 0.5) * (200 / Math.max(1, sp.w * 2));
-    c.save();
-    c.globalAlpha *= (e.hitCrit > 0.2 ? 0.50 : 0.30) * impact * impact;
-    c.drawImage(halo, -pad, -pad, 200 + 2 * pad, 200 + 2 * pad);
-    c.restore();
-  }
-
   function drawBossHitSparks(c, e){
     const list = e && e._hitSparks;
     if (!list || !list.length) return;
@@ -1177,7 +1162,6 @@ window.BastiCore.BossMotion = (() => {
   function drawRig(c, r, parts, p, bm, e){
     const style = bm && bm.attackStyle;
     drawBossBackAura(c, r, p, bm, e);
-    drawBossHitRim(c, e);
 
     if (parts.off && r.off) {
       paintHand(c, r.off, parts.off, p.other || 0, -(p.ax || 0) * 0.5, (p.ay || 0) * 0.85);

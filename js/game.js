@@ -5251,10 +5251,8 @@ window.BastiCore.Game = {
       this.cy += Math.min(18, 36 * this.camScale);
     }
 
-    // Reserve room for the animated head, feet, and the full approach on either flank.
-    this._bossView = this.wave > 0 && this.wave % 10 === 0;
-    this._portraitBossZoom = 0;
-    if (this._bossView) {
+    // Fit both boss approaches once per viewport, with identical framing on every wave.
+    {
       const field = this.height - measuredDock;
       const half = this.width / 2 - 8;
       const room = Math.max(1, field - 16);
@@ -5265,7 +5263,6 @@ window.BastiCore.Game = {
       const slope = room / Math.max(1, half);
       const rise = Math.min(far * .74, Math.max(far * .36,
         (slope * (far + side) - top - foot) / (1 + slope * .5)));
-      if (this.height > this.width) this._portraitBossZoom = this.camScale;
       this.camScale = Math.min(this.camScale, half / (Math.sqrt(far*far - rise*rise) + side),
         room / (top + rise + foot));
       this.cy = Math.max(8 + top * this.camScale,
@@ -7056,7 +7053,6 @@ window.BastiCore.Game = {
 
   startWave(num, isResume) {
     this.wave = num;
-    if (this._bossView !== (num % 10 === 0)) this.resize();
     const worldStep = Math.floor((num - 1) / 10);
     const newWorld = worldStep % this.WORLDS.length;
     const boss = this.getWorldBossMeta(newWorld);
@@ -8852,25 +8848,6 @@ window.BastiCore.Game = {
       sc, dockTop, rawMinX: (8 - this.cx) / sc, rawMaxX: (this.width - 8 - this.cx) / sc,
       rawMinY: (8 - this.cy) / sc, rawMaxY: (dockTop - 8 - this.cy) / sc
     };
-  },
-
-  // Recover the normal portrait zoom as the boss walks in, without moving the aim point.
-  _followPortraitBoss(e, dt) {
-    const size = window.BastiCore.BossMotion.size;
-    const target = Math.min(this._portraitBossZoom,
-      (this.width/2 - 8) / (Math.abs(e.x) + 108*size),
-      (this.battleView.dockTop - 8 - this.cy) / (e.y + 28*size),
-      (this.cy - 8) / (184*size));
-    if (target <= this.camScale + .0001) return;
-    this.camScale = Math.min(target, this.camScale + dt * .09);
-    this._syncBattleView();
-    for (const other of this.enemies) {
-      if (other.type !== 'spec_catapult') continue;
-      this._containCatapult(other);
-      if (other.siegeX == null || other.siegeY == null) continue;
-      other.siegeX = Math.max(this.battleView.rawMinX + 54, Math.min(this.battleView.rawMaxX - 54, other.siegeX));
-      other.siegeY = Math.max(this.battleView.rawMinY + 106, Math.min(this.battleView.rawMaxY - 16, other.siegeY));
-    }
   },
 
   _fitBossFlank(e) {
@@ -11918,11 +11895,8 @@ window.BastiCore.Game = {
     }
 
     this.separateEnemies(citRx, citRy);
-    if (this._bossView) {
-      for (const e of this.enemies) if (e.type === 'boss') {
-        this._fitBossFlank(e);
-        if (this._portraitBossZoom) this._followPortraitBoss(e, dt);
-      }
+    if (this.wave % 10 === 0) {
+      for (const e of this.enemies) if (e.type === 'boss') this._fitBossFlank(e);
     }
     this.updateEnemyProjectiles(dt);
     if (this.state !== 'playing') return;
@@ -12043,13 +12017,6 @@ window.BastiCore.Game = {
     if (rotation) ctx.rotate(rotation);
     if (scaleX !== 1 || scaleY !== 1) ctx.scale(scaleX, scaleY);
     if (key.startsWith('enemyBoss')) {
-      const halo = sp.halo || window.BastiCore.Assets.bossHalo(sp);
-      const margin = (halo.width / 2 - dw) / 2;
-      ctx.save();
-      const impact = Math.min(1, Math.max(0, Number(flash) || 0) / this.BOSS_HIT_DURATION);
-      ctx.globalAlpha *= 0.36 * impact * impact;
-      ctx.drawImage(halo, dx - margin, dy - margin, dw + 2 * margin, dh + 2 * margin);
-      ctx.restore();
       flash = false;
       freezeAlpha = 0;
     }
@@ -12612,17 +12579,8 @@ window.BastiCore.Game = {
     ctx.fillStyle = this.terrainEdgeColor || w.base;
     ctx.fillRect(0, 0, this.width, this.height);
 
-    let sx = 0, sy = 0;
-    if (this.shakeTime > 0) {
-      const k = Math.min(1, this.shakeTime / Math.max(0.05, this.shakeMaxTime || 0.20));
-      const amp = this.shakePower * k;
-      const ph = nowMs * 0.052;
-      sx = Math.sin(ph) * amp;
-      sy = Math.cos(ph * 0.87) * amp * 0.72;
-    }
-
     ctx.save();
-    ctx.translate(this.cx + sx, this.cy + sy);
+    ctx.translate(this.cx, this.cy);
     ctx.scale(this.camScale, this.camScale);
 
     // 1. Запечённая земля и круг огня
