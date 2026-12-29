@@ -891,6 +891,10 @@ window.BastiCore.Audio = {
     const isSpell = mv === 'spell' || /^(staff|radiance|sporeCast|prismTwin|tempestBolt|jadeVenom)$/i.test(st);
     const isKinetic = mv === 'kick' || mv === 'throwWeapon' || /^(khopesh|trident|boneBite|crescent|petalCut)$/i.test(st);
 
+    // Short, muted midrange attack for speakers with little bass response.
+    this._tone(now, 0.135, (isRing ? 490 : 425) * p, 145, 0.175 * citBoost, 'triangle', 1050, 0.004);
+    this._noise(now, 0.19, isRing ? 1280 : 1050, 340, 0.34 * citBoost, 'bandpass', 0.85);
+
     if (isColossal) {
       // Сейсмический сокрушающий удар (молоты, таран плечом, колосс, титаны)
       this._vibe(now, 0.44, 104 * p, 26, 0.34 * citBoost, 20, 0.38);
@@ -1015,7 +1019,10 @@ window.BastiCore.Audio = {
 
   playSkillMeteor() {
     if (!this._ready()) return;
-    this._brownNoise(this.ctx.currentTime, 0.34, 480, 95, 0.15);
+    const now = this.ctx.currentTime;
+    this._tone(now, 0.21, 390, 105, 0.20, 'triangle', 980, 0.005);
+    this._noise(now, 0.36, 1380, 310, 0.46, 'bandpass', 0.8);
+    this._brownNoise(now, 0.34, 480, 95, 0.15);
     this.playExplosion(true);
   },
 

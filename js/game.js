@@ -7824,7 +7824,7 @@ window.BastiCore.Game = {
   applyMeteorBlast(tx, ty, radius, dmg, isDouble) {
     window.BastiCore.V7.chain(this, tx, ty, radius);
     if (isDouble) {
-      window.BastiCore.Audio.playExplosion(true);
+      window.BastiCore.Audio.playSkillMeteor();
       this.triggerShake(9, 0.28);
     } else {
       window.BastiCore.Audio.playSkillMeteor();
