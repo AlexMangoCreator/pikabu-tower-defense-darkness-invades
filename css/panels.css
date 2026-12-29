@@ -1908,6 +1908,8 @@ html, body, #game-wrapper {
 /* ==================== v7.5 CLEAR HUD LEAGUE + 15 TIER PALETTES + CROSS-DEVICE POLISH ==================== */
 /* 1. Понятная кнопка Лиги в HUD: ПК/Планшет = «ЛИГА 5», Телефон = «5/15» (никаких шифров!) */
 #game-wrapper #hud #btn-hud-records {
+  width: max-content !important;
+  flex: none !important;
   white-space: nowrap !important;
 }
 #game-wrapper #hud #hud-rank-pill {
@@ -4796,6 +4798,10 @@ html, body, #game-wrapper {
      0      2.6px 0 #10161c,
      0      4px   6px rgba(0, 0, 0, 0.45) !important;
   font-variant-numeric: tabular-nums !important;
+}
+#game-wrapper #bottom-dock #dock-grid .buy-btn.affordable:not(.is-selecting) .btn-cost-txt {
+  -webkit-text-stroke: 1px #000 !important;
+  paint-order: stroke fill !important;
 }
 #game-wrapper #bottom-dock #dock-grid .buy-btn:not(.affordable):not(.is-selecting) .btn-cost-txt {
   color: #e6eef4 !important;
