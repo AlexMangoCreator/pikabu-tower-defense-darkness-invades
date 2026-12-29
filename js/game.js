@@ -12705,13 +12705,15 @@ window.BastiCore.Game = {
 
   _canvasRatio() {
     const native = Math.min(window.devicePixelRatio || 1, 2);
-    if (!this._lightCanvas && !this._dense && !this._slowBossFrames) return native;
-    if (this._slowBossFrames && !this._dense) {
-      return Math.min(native, 1.35, Math.max(1, Math.sqrt(620000 / (window.innerWidth * window.innerHeight))));
-    }
-    const pixels = this._dense ? 510000 : 850000;
-    const floor = this._dense ? .65 : 1;
-    return Math.min(native, this._lightCanvas ? 1.5 : 2,
+    const bossWave = this._touchCanvas && this.wave > 0 && this.wave % 10 === 0;
+    const finalBoss = bossWave && this.worldIdx >= 23;
+    const slow = bossWave && this._slowBossFrames;
+    if (!this._lightCanvas && !this._dense && !slow && !finalBoss) return native;
+    // Keep the tighter limit when a slow boss fight also becomes crowded.
+    const cap = slow ? 1.15 : finalBoss ? 1.6 : 2;
+    const pixels = slow ? 480000 : this._dense ? 510000 : finalBoss ? 820000 : 850000;
+    const floor = this._dense ? .65 : slow ? .8 : 1;
+    return Math.min(native, cap, this._lightCanvas ? 1.5 : 2,
       Math.max(floor, Math.sqrt(pixels / (window.innerWidth * window.innerHeight))));
   },
 
@@ -12855,7 +12857,7 @@ window.BastiCore.Game = {
 
         this._drawEnemySlashes(ctx, true);
         this._drawBulletsPass(ctx, true);
-        ctx.imageSmoothingQuality = this._dense?'low':'high';
+        ctx.imageSmoothingQuality = (this._dense || this._slowBossFrames) ? 'low' : 'high';
         this._renderCitadelAssembly(ctx);
         ctx.imageSmoothingQuality = 'low';
       } else if (item.kind === 'ringBack') {
@@ -13154,9 +13156,9 @@ window.BastiCore.Game = {
     // Keep the DOM sharp. Reduce canvas work only after sustained slow frames,
     // then hold the setting until this wave ends to avoid repeated reallocations.
     if (this._touchCanvas && this.state === 'playing' && this.wave % 10 === 0) {
-      if (!this._slowBossFrames && raw > 0 && raw < .15) {
-        this._slowSamples = Math.max(0, (this._slowSamples || 0) + (raw > .028 ? 1 : -2));
-        if (this._slowSamples >= 15) this._slowBossFrames = true;
+      if (!this._slowBossFrames && raw > 0 && raw < .5) {
+        this._slowSamples = Math.max(0, (this._slowSamples || 0) + (raw > .024 ? 1 : -1));
+        if (this._slowSamples >= 8) this._slowBossFrames = true;
       }
     } else if (this.wave % 10 !== 0 || this.state === 'menu') {
       this._slowSamples = 0;

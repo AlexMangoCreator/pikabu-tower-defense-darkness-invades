@@ -721,7 +721,9 @@ window.BastiCore.BossMotion = (() => {
     thornCleave: 'M129 140H134.4V176H129Z'
   };
 
-  const cache = new WeakMap();
+  // The asset registry owns the source sprites for the entire session.
+  // Keep only recent animation layers, never evict a source sprite.
+  const cache = new Map();
   function surface(sz){
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = sz;
@@ -780,6 +782,20 @@ window.BastiCore.BossMotion = (() => {
 
   function prepare(source, style){
     if (cache.has(source)) return cache.get(source);
+    if (cache.size >= 3) cache.delete(cache.keys().next().value);
+    let parts;
+    try {
+      parts = assemble(source, style);
+    } catch (error) {
+      // Canvas allocation can fail under memory pressure. Keep the original art.
+      console.warn('Boss layers unavailable', style, error);
+      parts = { flat: true };
+    }
+    cache.set(source, parts);
+    return parts;
+  }
+
+  function assemble(source, style){
     const r = rigs[style];
     const bodyCtx = surface(400);
     bodyCtx.drawImage(source, 0, 0, 200, 200);
@@ -821,11 +837,8 @@ window.BastiCore.BossMotion = (() => {
       prismTwin:[121,158]
     }[style];
     if (edge) bodyCtx.clearRect(edge[0],edge[1],200-edge[0],200-edge[1]);
-    cache.set(source, parts);
     return parts;
   }
-
-  const scratch = surface(800);
   function paintHand(c, h, layer, ang, x, y){
     c.save(); c.translate(h.x + x, h.y + y); c.rotate(ang);
     c.drawImage(layer, -h.x, -h.y, 200, 200); c.restore();
@@ -1226,7 +1239,8 @@ window.BastiCore.BossMotion = (() => {
     ctx.rotate(p.rot);
     ctx.translate(-pivX, -180);
 
-    drawRig(ctx, r, parts, p, bm, e);
+    if (parts.flat) ctx.drawImage(source, 0, 0, 200, 200);
+    else drawRig(ctx, r, parts, p, bm, e);
 
     ctx.restore();
   }
