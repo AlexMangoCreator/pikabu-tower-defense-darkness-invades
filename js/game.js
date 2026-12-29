@@ -1635,6 +1635,7 @@ window.BastiCore.Game = {
     };
 
     if (
+      (this.state === 'gameover' && document.getElementById('screen-gameover').classList.contains('defeat-reading')) ||
       isOpen('ad-demo-overlay') ||
       isOpen('rotate-hint-overlay') ||
       isOpen('screen-revive') ||
@@ -5630,12 +5631,14 @@ window.BastiCore.Game = {
     if (btn) btn.textContent = o.btnText || T(o.btnKey || 'reward_btn_ok');
 
     modal.classList.remove('hidden');
+    if (this.state === 'gameover') this._guardDefeatPanel(modal);
     if (btn) btn.focus({ preventScroll: true });
   },
 
   closeRewardClaimedModal() {
     const modal = document.getElementById('screen-reward-claimed');
     if (modal) modal.classList.add('hidden');
+    modal?._clearDefeatGuard?.();
     const cb = this._rewardOnClose;
     this._rewardOnClose = null;
     if (typeof cb === 'function') cb();
@@ -6788,7 +6791,10 @@ window.BastiCore.Game = {
         if (isOpen('screen-world-map')) { window.BastiCore.WorldMap?.close(false); return; }
         if (isOpen('screen-records')) { this.closeRecordsModal(); return; }
         if (isOpen('screen-meta')) { this.closeMetaShop(); return; }
-        if (isOpen('screen-pause')) { this.togglePause(false); return; }
+        if (isOpen('screen-pause')) {
+          if (!e.repeat && !document.querySelector('#screen-pause.defeat-reading')) this.togglePause(false);
+          return;
+        }
         if (this.state === 'playing') {
           if (this.pendingTurretBuild) this.cancelPlacement();
           else this.togglePause(true);
@@ -8148,6 +8154,44 @@ window.BastiCore.Game = {
   },
   // === V2.4_AUDIO_MODAL_END ===
 
+  // The press that ended a fight must never activate the next panel.
+  _guardDefeatPanel(panel) {
+    panel._clearDefeatGuard?.();
+    const delay = 2000;
+    let pressed = null;
+    panel.style.setProperty('--reading-time', delay + 'ms');
+    panel.classList.add('defeat-reading');
+    const locked = () => panel.classList.contains('defeat-reading');
+    const timer = setTimeout(() => {
+      panel.classList.remove('defeat-reading');
+      if (panel.id === 'screen-gameover' && this.state === 'gameover') this.updateTutorialHand(0);
+    }, delay);
+    const down = e => {
+      pressed = !locked() && e.isPrimary ? e.target.closest('button') : null;
+    };
+    const cancel = () => { pressed = null; };
+    const key = e => {
+      if ((e.key === 'Enter' || e.key === ' ') && (locked() || e.repeat)) e.preventDefault();
+    };
+    const click = e => {
+      const button = e.target.closest('button');
+      if (!button) return;
+      if (locked() || (e.detail > 0 && pressed !== button)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+      pressed = null;
+    };
+    const handlers = { pointerdown: down, pointercancel: cancel, keydown: key, click };
+    for (const [type, fn] of Object.entries(handlers)) panel.addEventListener(type, fn, true);
+    panel._clearDefeatGuard = () => {
+      clearTimeout(timer);
+      panel.classList.remove('defeat-reading');
+      for (const [type, fn] of Object.entries(handlers)) panel.removeEventListener(type, fn, true);
+      delete panel._clearDefeatGuard;
+    };
+  },
+
   togglePause(forceState, afterRevive = false) {
     if (this.state !== 'playing' && this.state !== 'paused') return;
     const shouldPause = typeof forceState === 'boolean' ? forceState : (this.state === 'playing');
@@ -8160,13 +8204,17 @@ window.BastiCore.Game = {
       window.BastiCore.SDK.gameplayStop();
       this.syncSoundButtons();
       const pause = document.getElementById('screen-pause');
-      if (afterRevive) pause.classList.add('after-revive');
+      if (afterRevive) {
+        pause.classList.add('after-revive');
+        this._guardDefeatPanel(pause);
+      }
       pause.classList.remove('hidden');
     } else {
       this.state = 'playing';
       window.BastiCore.Audio.setMusicDucked(false);
       const pause = document.getElementById('screen-pause');
       pause.classList.add('hidden');
+      pause._clearDefeatGuard?.();
       pause.classList.remove('after-revive');
       this.lastTime = performance.now();
       window.BastiCore.SDK.gameplayStart();
@@ -8204,7 +8252,10 @@ window.BastiCore.Game = {
     if (skip) skip.disabled = false;
 
     const modal = document.getElementById('screen-revive');
-    if (modal) modal.classList.remove('hidden');
+    if (modal) {
+      this._guardDefeatPanel(modal);
+      modal.classList.remove('hidden');
+    }
   },
 
   declineRevive() {
@@ -8518,7 +8569,9 @@ window.BastiCore.Game = {
     this._metaNudgedThisGameOver = false;
     this._inNudgeMetaVisit = false;
     this.refreshMetaBadges();
-    document.getElementById('screen-gameover').classList.remove('hidden');
+    const defeat = document.getElementById('screen-gameover');
+    this._guardDefeatPanel(defeat);
+    defeat.classList.remove('hidden');
     this.updateTutorialHand(0);
   },
 
