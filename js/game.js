@@ -910,7 +910,7 @@ window.BastiCore.Game = {
     this._artUpgradedInTut = false;
     this._inNudgeMetaVisit = false;
     const _tvOpen = this._getTutV2();
-    if (this._metaReturnScreen === 'screen-gameover' && this._declinedRevive && _tvOpen?.metaShopDone) {
+    if (this._metaReturnScreen === 'screen-gameover' && (this._declinedRevive || this._reviveUsedThisRun) && _tvOpen?.metaShopDone) {
       this._metaNudgedThisGameOver = true;
       this._inNudgeMetaVisit = true;
     } else if (_tvOpen && _tvOpen.metaShopDone && (_tvOpen.metaNudgeCount || 0) < 2 && !this._metaNudgedThisGameOver) {
@@ -1655,7 +1655,7 @@ window.BastiCore.Game = {
       ? window.BastiCore.V7.getArtifactUpgradeSummary()
       : { ownedCount: 0, affordableCount: 0, firstAffordableId: null, firstAdId: null };
 
-    // После отказа от второго шанса ведём в усиления независимо от лимита напоминаний.
+    // После отказа или повторного поражения ведём в усиления независимо от лимита напоминаний.
     // Конкретные покупки подсказываем только при первом обучении.
     const canTutMeta = !tv.metaShopDone;
     const nextArtId = (!tv.artTutDone && artSum.ownedCount > 0) ? (artSum.firstAffordableId || null) : null;
@@ -1787,7 +1787,8 @@ window.BastiCore.Game = {
 
     const needOpenMeta = (canTutMeta && (!!nextMetaId || this.hasAnyMetaAdAvailable())) || canTutArt || canSoftNudge;
 
-    if (isOpen('screen-gameover') && (declined ? !this._metaNudgedThisGameOver : needOpenMeta)) {
+    const guideAfterRevive = declined || (this.state === 'gameover' && this._reviveUsedThisRun);
+    if (isOpen('screen-gameover') && (guideAfterRevive ? !this._metaNudgedThisGameOver : needOpenMeta)) {
       const btn = document.getElementById('btn-go-meta');
       const r = this._tutVisRect(btn);
       if (r && r.bottom <= this.height - 4 && r.top >= 4) {
@@ -5992,7 +5993,7 @@ window.BastiCore.Game = {
       coreColorTier: sp.coreColorTier || 0,
       citadelPop: 0,
       corePop: 0,
-      invulnTimer: saved.reviveUsed ? Math.max(0, Math.min(5, Number(saved.reviveProtection) || 0)) : 0
+      invulnTimer: saved.reviveUsed ? Math.max(0, Math.min(this.REVIVE_SECONDS, Number(saved.reviveProtection) || 0)) : 0
     };
 
     // Если игрок купил постоянные таланты в Усилениях пока был в меню — честно применяем прибавку!
@@ -7149,7 +7150,7 @@ window.BastiCore.Game = {
     this.waveSlain = 0;
     this.spawnTimer = newDiff >= 2 ? 0.20 : 0.35;
 
-    if (this.player.maxShield > 0) this.player.shield = this.player.maxShield;
+    if (this.player.maxShield > 0 && !(isResume && this._reviveUsedThisRun)) this.player.shield = this.player.maxShield;
 
     if (num % 10 === 0) {
       const bm = this.getWorldBossMeta(this.worldIdx);
@@ -8108,6 +8109,7 @@ window.BastiCore.Game = {
   },
 
   // === V3.7_REWARDED_FLOW_START ===
+  REVIVE_SECONDS: 3,
   _reviveUsedThisRun: false,
   _doubleUsedThisRun: false,
   _lastRunEarnedCrystals: 0,
@@ -8179,19 +8181,22 @@ window.BastiCore.Game = {
     const modal = document.getElementById('screen-revive');
     if (modal) modal.classList.add('hidden');
 
-    p.hp = p.maxHp;
-    p.displayHp = p.maxHp;
-    p.shield = p.maxShield;
+    p.hp = Math.ceil(p.maxHp / 2);
+    p.displayHp = p.hp;
+    p.shield = Math.ceil(p.maxShield / 2);
     p.hitFlash = 0;
     p.woundTimer = 0;
-    p.invulnTimer = 5;
+    p.invulnTimer = this.REVIVE_SECONDS;
     p.citadelPop = 1.0;
 
     // Restore destroyed rings too. A free palisade belongs only to this run.
-    if (!this.ringWalls.length) this.ringWalls.push(this._makeRingSpecObj('wallWood'));
-    const strongest = this.ringWalls.reduce((a, b) => a.maxHp >= b.maxHp ? a : b);
+    if (!this.ringWalls.length) {
+      const wall = this._makeRingSpecObj('wallWood');
+      wall.hp = 0;
+      this.ringWalls.push(wall);
+    }
     for (const r of this.ringWalls) {
-      r.hp = r === strongest ? r.maxHp : Math.max(r.hp, Math.ceil(r.maxHp / 2));
+      r.hp = Math.max(r.hp, Math.ceil(r.maxHp / 2));
       r.hitFlash = 0;
       r.shake = 0;
       r.burnGlow = 0;
