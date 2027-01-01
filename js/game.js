@@ -1950,6 +1950,11 @@ window.BastiCore.Game = {
     if (this._tutTargetEl && this._tutTargetEl !== targetEl) {
       this._tutTargetEl.classList.remove('tut-target-pulse', 'tut-urgent-pulse');
     }
+    const guide = document.getElementById('boss-guide');
+    if (guide?.dataset.step?.startsWith('learn:') && !this._tutActiveKey?.startsWith('skill_')) {
+      guide.classList.add('hidden');
+      delete guide.dataset.step;
+    }
     this._tutTargetEl = targetEl || null;
     if (this._tutTargetEl) {
       this._tutTargetEl.classList.add('tut-target-pulse');
@@ -2925,6 +2930,42 @@ window.BastiCore.Game = {
 
     this._tutActiveKey = cand.key;
     this._placeTutHandAt(cand.x, cand.y, cand.el, cand.urgent, cand.pose);
+    if (cand.key.startsWith('skill_') && (this._touchCanvas || navigator.maxTouchPoints > 0)) {
+      this._showTouchSkillGuide(cand.key.slice(6), cand.el);
+    }
+  },
+
+  _showTouchSkillGuide(id, button) {
+    const panel = document.getElementById('boss-guide');
+    const bar = document.getElementById('skills-bar').getBoundingClientRect();
+    const lang = window.BastiCore.I18N;
+    const step = 'learn:' + id + ':' + lang.lang;
+    if (panel.dataset.step !== step || panel.classList.contains('hidden')) {
+      panel.dataset.step = step;
+      panel.classList.remove('hidden', 'is-boss-focus', 'is-boss-locked', 'soft-nudge');
+      panel.classList.add('skills');
+      panel.firstElementChild.textContent = lang.t('sk_' + id + '_name');
+      panel.lastElementChild.textContent = lang.t('sk_' + id + '_guide');
+    }
+    const r = button.getBoundingClientRect();
+    const w = panel.offsetWidth, h = panel.offsetHeight;
+    const stacked = bar.width < bar.height;
+    let x = stacked ? bar.left - w - 12 : bar.right - w;
+    let y = (stacked ? r.top : bar.top) - h - 9;
+    // Leave room for the controls and any builder or treasure offer.
+    for (const el of document.querySelectorAll('.hud-right .ctrl-row, #btn-bonus, #btn-wall-aid')) {
+      const box = el.getBoundingClientRect();
+      if (!box.width || box.left >= x + w || box.right <= x || box.bottom + 5 <= y || box.top >= y + h) continue;
+      if (box.bottom + h + 10 <= bar.top) y = box.bottom + 5;
+      else {
+        x = Math.min(bar.left, box.left) - w - 10;
+        y = Math.max(8, r.top - h - 8);
+      }
+    }
+    x = Math.max(8, Math.min(this.width - w - 8, x));
+    y = Math.max(8, Math.min(bar.bottom - h, y));
+    panel.style.left = Math.round(x) + 'px';
+    panel.style.top = Math.round(y) + 'px';
   },
   // === V2.7_TUT_HAND_ENGINE_END ===
 
@@ -8053,10 +8094,13 @@ window.BastiCore.Game = {
     tip.classList.add(data.cls);
 
     const r = btn.getBoundingClientRect();
-    const tipW = tip.offsetWidth || 208;
-    const tipH = tip.offsetHeight || 82;
-    const left = Math.max(10, Math.round(r.left - tipW - 14));
-    const top = Math.max(12, Math.min(this.height - tipH - 12, Math.round(r.top + r.height / 2 - tipH / 2)));
+    const bar = document.getElementById('skills-bar').getBoundingClientRect();
+    const dockTop = document.getElementById('bottom-dock').getBoundingClientRect().top || this.height;
+    tip.style.maxWidth = Math.max(198, bar.left - 26) + 'px';
+    const tipW = tip.offsetWidth;
+    const tipH = tip.offsetHeight;
+    const left = Math.max(10, Math.round(bar.left - tipW - 14));
+    const top = Math.max(12, Math.min(dockTop - tipH - 10, Math.round(r.top + r.height / 2 - tipH / 2)));
 
     tip.style.left = left + 'px';
     tip.style.top = top + 'px';

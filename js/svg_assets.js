@@ -422,14 +422,40 @@ window.BastiCore.Assets = {
     bossDiff6:     { filter: 'hue-rotate(322deg) saturate(1.16) brightness(1.08) contrast(1.06)', screen: '#e0faff', screenAlpha: 0.08 }
   },
 
-  _enhanceWallRingCanvas(img, tier) {
+  // The browser may discard a detached canvas while a mobile tab is suspended.
+  // Keep the decoded image as a fallback without touching wall HP or ownership.
+  restoreWallArt() {
+    const game = window.BastiCore.Game;
+    if (game) game._ringShadowCache = {};
+    for (const item of this.manifest) {
+      if (!item.ringCfg) continue;
+      const sp = this.sprites[item.key];
+      if (!sp) {
+        this._loadSource(item.src);
+        continue;
+      }
+      try {
+        if (sp.wallSource?.naturalWidth) {
+          sp.canvas = this._enhanceWallRingCanvas(sp.wallSource, item.ringCfg.tier, sp.canvas);
+        } else if (sp.isProcedural) {
+          this._install(item, null);
+        }
+      } catch (err) {
+        console.warn('Wall artwork unavailable', item.key, err);
+      }
+    }
+  },
+
+  _enhanceWallRingCanvas(img, tier, previous) {
     try {
       const iw = img.naturalWidth || img.width || 256;
       const ih = img.naturalHeight || img.height || 256;
-      const c = document.createElement('canvas');
-      c.width = iw;
-      c.height = ih;
+      const c = previous instanceof HTMLCanvasElement ? previous : document.createElement('canvas');
+      if (c.width !== iw) c.width = iw;
+      if (c.height !== ih) c.height = ih;
       const ctx = c.getContext('2d');
+      if (!ctx || ctx.isContextLost?.()) return img;
+      ctx.clearRect(0, 0, iw, ih);
       if (typeof ctx.filter === 'string') {
         ctx.filter = tier === 'iron'
           ? 'brightness(1.18) contrast(1.08) saturate(1.22)'
@@ -439,6 +465,12 @@ window.BastiCore.Assets = {
       }
       ctx.drawImage(img, 0, 0, iw, ih);
       if (typeof ctx.filter === 'string') ctx.filter = 'none';
+      if (c !== previous) {
+        c.addEventListener('contextlost', () => {
+          const wall = Object.values(this.sprites).find(sp => sp?.canvas === c);
+          if (wall) wall.canvas = img;
+        });
+      }
       if (img.src) c.src = img.src;
       return c;
     } catch (e) {
@@ -989,6 +1021,7 @@ window.BastiCore.Assets = {
         bastions: item.bastions || null,
         pit: item.pit || null,
         footprint: item.footprint || null,
+        wallSource: item.ringCfg && !isProc ? img : null,
         isProcedural: isProc
       });
     }
@@ -1062,6 +1095,19 @@ window.BastiCore.Assets = {
   async loadAll(onProgress) {
     if (!this.shadowCanvas) {
       this.shadowCanvas = this._makeShadowSprite();
+      let pending = false;
+      const refreshWalls = () => {
+        if (document.hidden || pending) return;
+        pending = true;
+        requestAnimationFrame(() => {
+          pending = false;
+          if (!document.hidden) this.restoreWallArt();
+        });
+      };
+      document.addEventListener('visibilitychange', refreshWalls);
+      window.addEventListener('pageshow', refreshWalls);
+      window.addEventListener('focus', refreshWalls);
+      document.getElementById('game-canvas')?.addEventListener('contextrestored', refreshWalls);
       window.addEventListener('online', () => {
         for (const src of this._failedSources) this._loadSource(src);
       });
